@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+app/dist/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
