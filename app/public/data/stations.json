@@ -1,0 +1,317 @@
+[
+  {
+    "id": "124570451",
+    "name": "Žale",
+    "appNumber": "8290",
+    "terminalType": "free",
+    "bikeRacks": 4,
+    "lon": 14.529542,
+    "lat": 46.06872
+  },
+  {
+    "id": "11219604",
+    "name": "Nomago HQ",
+    "appNumber": "3288",
+    "terminalType": "sign",
+    "bikeRacks": 4,
+    "lon": 14.502034,
+    "lat": 46.056489
+  },
+  {
+    "id": "84197279",
+    "name": "Hotel Lev - Gosposvetska cesta",
+    "appNumber": "87001",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.502452,
+    "lat": 46.055934
+  },
+  {
+    "id": "84303349",
+    "name": "Hotel Union - Miklošičeva cesta",
+    "appNumber": "87002",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.506626,
+    "lat": 46.053261
+  },
+  {
+    "id": "85989519",
+    "name": "Zavarovalnica Triglav - Verovškova cesta",
+    "appNumber": "87003",
+    "terminalType": "sign",
+    "bikeRacks": 10,
+    "lon": 14.499968,
+    "lat": 46.074395
+  },
+  {
+    "id": "85990558",
+    "name": "Triglav Lab - Dunajska cesta",
+    "appNumber": "87004",
+    "terminalType": "sign",
+    "bikeRacks": 10,
+    "lon": 14.508326,
+    "lat": 46.062035
+  },
+  {
+    "id": "89891411",
+    "name": "Aleja",
+    "appNumber": "87012",
+    "terminalType": "sign",
+    "bikeRacks": 7,
+    "lon": 14.482432,
+    "lat": 46.077417
+  },
+  {
+    "id": "90107726",
+    "name": "Tacen - Parkirišče pod Šmarno goro",
+    "appNumber": "87017",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.461859,
+    "lat": 46.118466
+  },
+  {
+    "id": "92053730",
+    "name": "Preglov trg",
+    "appNumber": "87019",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.558892,
+    "lat": 46.054549
+  },
+  {
+    "id": "97461871",
+    "name": "Ekonomska fakulteta",
+    "appNumber": "87099",
+    "terminalType": "sign",
+    "bikeRacks": 4,
+    "lon": 14.516391,
+    "lat": 46.074362
+  },
+  {
+    "id": "99965584",
+    "name": "BTC City - Kristalna palača",
+    "appNumber": "87020",
+    "terminalType": "sign",
+    "bikeRacks": 3,
+    "lon": 14.54223,
+    "lat": 46.06621
+  },
+  {
+    "id": "99966192",
+    "name": "BTC City - Dvorana A",
+    "appNumber": "87021",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.54399,
+    "lat": 46.06534
+  },
+  {
+    "id": "100192742",
+    "name": "BTC City - Atlantis",
+    "appNumber": "87022",
+    "terminalType": "sign",
+    "bikeRacks": 3,
+    "lon": 14.548086,
+    "lat": 46.063207
+  },
+  {
+    "id": "100208809",
+    "name": "BTC City - Dvorana 18",
+    "appNumber": "87023",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.548678,
+    "lat": 46.064991
+  },
+  {
+    "id": "111088087",
+    "name": "Big Bang - Trg mladih",
+    "appNumber": "87025",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.544021,
+    "lat": 46.067179
+  },
+  {
+    "id": "111404452",
+    "name": "Big Bang - Francoska ulica",
+    "appNumber": "87026",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.54542,
+    "lat": 46.063747
+  },
+  {
+    "id": "111489206",
+    "name": "Nomago - Središka ulica",
+    "appNumber": "87027",
+    "terminalType": "sign",
+    "bikeRacks": 3,
+    "lon": 14.527187,
+    "lat": 46.061626
+  },
+  {
+    "id": "131456510",
+    "name": "FDV - PR teater",
+    "appNumber": "8291",
+    "terminalType": "free",
+    "bikeRacks": 4,
+    "lon": 14.513986,
+    "lat": 46.07415
+  },
+  {
+    "id": "132987195",
+    "name": "Črnuče",
+    "appNumber": "87028",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.53026,
+    "lat": 46.10241
+  },
+  {
+    "id": "153406413",
+    "name": "ISIC - Trg Ajdovščina",
+    "appNumber": "87031",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.504505,
+    "lat": 46.053467
+  },
+  {
+    "id": "199331449",
+    "name": "Pop TV - Kranjčeva ulica",
+    "appNumber": "87032",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.521694,
+    "lat": 46.069196
+  },
+  {
+    "id": "88070649",
+    "name": "P+R Dolgi most",
+    "appNumber": "87006",
+    "terminalType": "sign",
+    "bikeRacks": 8,
+    "lon": 14.465373,
+    "lat": 46.037057
+  },
+  {
+    "id": "89890395",
+    "name": "Emona - Litijska cesta",
+    "appNumber": "87008",
+    "terminalType": "sign",
+    "bikeRacks": 7,
+    "lon": 14.544815,
+    "lat": 46.047814
+  },
+  {
+    "id": "89890665",
+    "name": "Trg OF - Železniška postaja",
+    "appNumber": "87009",
+    "terminalType": "sign",
+    "bikeRacks": 7,
+    "lon": 14.510177,
+    "lat": 46.057144
+  },
+  {
+    "id": "89891670",
+    "name": "Kino Šiška",
+    "appNumber": "87013",
+    "terminalType": "sign",
+    "bikeRacks": 10,
+    "lon": 14.489663,
+    "lat": 46.069208
+  },
+  {
+    "id": "89892563",
+    "name": "Njegoševa - Šentpeter",
+    "appNumber": "87014",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.519291,
+    "lat": 46.052528
+  },
+  {
+    "id": "89892780",
+    "name": "Škrabčeva ulica",
+    "appNumber": "87015",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.492769,
+    "lat": 46.0514
+  },
+  {
+    "id": "89892938",
+    "name": "Kongresni trg",
+    "appNumber": "87016",
+    "terminalType": "sign",
+    "bikeRacks": 8,
+    "lon": 14.503815,
+    "lat": 46.050543
+  },
+  {
+    "id": "91517307",
+    "name": "Trg MDB",
+    "appNumber": "87018",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.495719,
+    "lat": 46.047564
+  },
+  {
+    "id": "110501837",
+    "name": "Stolpnica Delo - Equinox",
+    "appNumber": "87024",
+    "terminalType": "sign",
+    "bikeRacks": 4,
+    "lon": 14.506395,
+    "lat": 46.059534
+  },
+  {
+    "id": "140343344",
+    "name": "Zalog",
+    "appNumber": "87029",
+    "terminalType": "sign",
+    "bikeRacks": 5,
+    "lon": 14.613759,
+    "lat": 46.060401
+  },
+  {
+    "id": "89889365",
+    "name": "Linhartova cesta - Topniška cesta",
+    "appNumber": "87007",
+    "terminalType": "sign",
+    "bikeRacks": 7,
+    "lon": 14.5181,
+    "lat": 46.064473
+  },
+  {
+    "id": "89891199",
+    "name": "P+R Stanežiče",
+    "appNumber": "87011",
+    "terminalType": "sign",
+    "bikeRacks": 4,
+    "lon": 14.449478,
+    "lat": 46.10584
+  },
+  {
+    "id": "88070511",
+    "name": "P+R Barje",
+    "appNumber": "87005",
+    "terminalType": "sign",
+    "bikeRacks": 8,
+    "lon": 14.49963,
+    "lat": 46.027445
+  },
+  {
+    "id": "89890864",
+    "name": "Špica",
+    "appNumber": "87010",
+    "terminalType": "sign",
+    "bikeRacks": 6,
+    "lon": 14.512028,
+    "lat": 46.040245
+  }
+]
