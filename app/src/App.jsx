@@ -5,6 +5,7 @@ import {
   createDefaultFilters,
 } from './utils/aggregations';
 import StationMap from './components/StationMap';
+import HourlyWeatherChart from './components/HourlyWeatherChart';
 import StationDetailCard from './components/StationDetailCard';
 
 export default function App() {
@@ -65,15 +66,23 @@ export default function App() {
             onHoverDest={setHoveredDestIdx}
           />
 
-          <StationDetailCard
-            rankedStations={agg.rankedStations}
-            selectedStation={selectedStation}
-            selectedFlows={agg.selectedFlows}
-            selectedUnmappedDest={agg.selectedUnmappedDest}
-            hoveredDestIdx={hoveredDestIdx}
-            onSelectStation={handleSelectStation}
-            onHoverDest={setHoveredDestIdx}
-          />
+          <div className="flex min-h-0 flex-col gap-2">
+            <HourlyWeatherChart
+              hourlySeries={agg.hourlySeries}
+              selectedStation={selectedStation}
+              rainfall={filters.rainfall}
+            />
+
+            <StationDetailCard
+              rankedStations={agg.rankedStations}
+              selectedStation={selectedStation}
+              selectedFlows={agg.selectedFlows}
+              selectedUnmappedDest={agg.selectedUnmappedDest}
+              hoveredDestIdx={hoveredDestIdx}
+              onSelectStation={handleSelectStation}
+              onHoverDest={setHoveredDestIdx}
+            />
+          </div>
         </main>
       </div>
     </div>
