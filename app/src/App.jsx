@@ -1,0 +1,81 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useBikeData } from './hooks/useBikeData';
+import {
+  computeDashboardAggregations,
+  createDefaultFilters,
+} from './utils/aggregations';
+import StationMap from './components/StationMap';
+import StationDetailCard from './components/StationDetailCard';
+
+export default function App() {
+  const { data, loading, error } = useBikeData();
+  const [filters, setFilters] = useState(null);
+  const [hoveredDestIdx, setHoveredDestIdx] = useState(null);
+
+  useEffect(() => {
+    if (data && !filters) {
+      setFilters(createDefaultFilters(data.meta));
+    }
+  }, [data, filters]);
+
+  const handleSelectStation = useCallback((stationIdx) => {
+    setHoveredDestIdx(null);
+    setFilters((prev) =>
+      prev ? { ...prev, selectedStationIdx: stationIdx } : prev
+    );
+  }, []);
+
+  const agg = useMemo(() => {
+    if (!data || !filters) return null;
+    return computeDashboardAggregations(data, filters);
+  }, [data, filters]);
+
+  if (error) {
+    return (
+      <div className="grid h-screen place-items-center bg-slate-100 text-sm text-red-700">
+        Error loading data: {error}
+      </div>
+    );
+  }
+
+  if (loading || !filters || !agg) {
+    return (
+      <div className="grid h-screen place-items-center bg-slate-100 text-sm text-slate-600">
+        Loading Ljubljana bike-sharing &amp; weather dataset&hellip;
+      </div>
+    );
+  }
+
+  const selectedStation =
+    filters.selectedStationIdx !== null
+      ? agg.stationStats[filters.selectedStationIdx]
+      : null;
+
+  return (
+    <div className="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased lg:h-screen lg:overflow-hidden">
+      <div className="mx-auto flex h-full max-w-[1680px] flex-col gap-2 px-3 py-2">
+        <main className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[1.38fr_1fr]">
+          <StationMap
+            stationStats={agg.stationStats}
+            selectedStationIdx={filters.selectedStationIdx}
+            selectedFlows={agg.selectedFlows}
+            hoveredDestIdx={hoveredDestIdx}
+            rainfall={filters.rainfall}
+            onSelectStation={handleSelectStation}
+            onHoverDest={setHoveredDestIdx}
+          />
+
+          <StationDetailCard
+            rankedStations={agg.rankedStations}
+            selectedStation={selectedStation}
+            selectedFlows={agg.selectedFlows}
+            selectedUnmappedDest={agg.selectedUnmappedDest}
+            hoveredDestIdx={hoveredDestIdx}
+            onSelectStation={handleSelectStation}
+            onHoverDest={setHoveredDestIdx}
+          />
+        </main>
+      </div>
+    </div>
+  );
+}
