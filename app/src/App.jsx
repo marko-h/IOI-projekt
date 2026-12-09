@@ -7,6 +7,7 @@ import {
 import StationMap from './components/StationMap';
 import HourlyWeatherChart from './components/HourlyWeatherChart';
 import StationDetailCard from './components/StationDetailCard';
+import DailyChart from './components/DailyChart';
 
 export default function App() {
   const { data, loading, error } = useBikeData();
@@ -23,6 +24,12 @@ export default function App() {
     setHoveredDestIdx(null);
     setFilters((prev) =>
       prev ? { ...prev, selectedStationIdx: stationIdx } : prev
+    );
+  }, []);
+
+  const handleBrushRange = useCallback((startDateIdx, endDateIdx) => {
+    setFilters((prev) =>
+      prev ? { ...prev, startDateIdx, endDateIdx } : prev
     );
   }, []);
 
@@ -84,6 +91,15 @@ export default function App() {
             />
           </div>
         </main>
+
+        <DailyChart
+          dailySeries={agg.dailySeries}
+          startDateIdx={filters.startDateIdx}
+          endDateIdx={filters.endDateIdx}
+          rainfall={filters.rainfall}
+          selectedStation={selectedStation}
+          onBrushRange={handleBrushRange}
+        />
       </div>
     </div>
   );
