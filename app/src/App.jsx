@@ -3,7 +3,10 @@ import { useBikeData } from './hooks/useBikeData';
 import {
   computeDashboardAggregations,
   createDefaultFilters,
+  isDefaultFilters,
 } from './utils/aggregations';
+import SummaryStats from './components/SummaryStats';
+import FilterBar from './components/FilterBar';
 import StationMap from './components/StationMap';
 import HourlyWeatherChart from './components/HourlyWeatherChart';
 import StationDetailCard from './components/StationDetailCard';
@@ -19,6 +22,17 @@ export default function App() {
       setFilters(createDefaultFilters(data.meta));
     }
   }, [data, filters]);
+
+  const handleFilterChange = useCallback((patch) => {
+    setFilters((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
+  const handleReset = useCallback(() => {
+    if (data) {
+      setFilters(createDefaultFilters(data.meta));
+      setHoveredDestIdx(null);
+    }
+  }, [data]);
 
   const handleSelectStation = useCallback((stationIdx) => {
     setHoveredDestIdx(null);
@@ -62,6 +76,20 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased lg:h-screen lg:overflow-hidden">
       <div className="mx-auto flex h-full max-w-[1680px] flex-col gap-2 px-3 py-2">
+        <SummaryStats
+          stats={agg.kpis}
+          meta={data.meta}
+          selectedStation={selectedStation}
+        />
+
+        <FilterBar
+          meta={data.meta}
+          filters={filters}
+          isDefault={isDefaultFilters(filters, data.meta)}
+          onChange={handleFilterChange}
+          onReset={handleReset}
+        />
+
         <main className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[1.38fr_1fr]">
           <StationMap
             stationStats={agg.stationStats}
