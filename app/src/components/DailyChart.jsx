@@ -10,6 +10,7 @@ export default function DailyChart({
   endDateIdx,
   rainfall,
   selectedStation,
+  selectedRoute,
   onBrushRange,
 }) {
   const containerRef = useRef(null);
@@ -180,7 +181,11 @@ export default function DailyChart({
               Daily Departures Timeline
             </h2>
             <p className="truncate text-[11px] tabular-nums text-slate-500">
-              {selectedStation ? `${selectedStation.name} · ` : 'All stations · '}
+              {selectedRoute
+                ? `${selectedRoute.origin.name} → ${selectedRoute.dest.name} · `
+                : selectedStation
+                  ? `${selectedStation.name} · `
+                  : 'All stations · '}
               Drag to filter date range ({dailySeries[startDateIdx]?.dateStr} to{' '}
               {dailySeries[endDateIdx]?.dateStr})
             </p>

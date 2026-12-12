@@ -37,8 +37,33 @@ export default function App() {
   const handleSelectStation = useCallback((stationIdx) => {
     setHoveredDestIdx(null);
     setFilters((prev) =>
-      prev ? { ...prev, selectedStationIdx: stationIdx } : prev
+      prev
+        ? { ...prev, selectedStationIdx: stationIdx, selectedDestIdx: null }
+        : prev
     );
+  }, []);
+
+  const handleSelectDest = useCallback((destIdx) => {
+    setHoveredDestIdx(null);
+    setFilters((prev) => {
+      if (!prev || prev.selectedStationIdx === null) return prev;
+      const next = prev.selectedDestIdx === destIdx ? null : destIdx;
+      return { ...prev, selectedDestIdx: next };
+    });
+  }, []);
+
+  const handleFlipRoute = useCallback(() => {
+    setHoveredDestIdx(null);
+    setFilters((prev) => {
+      if (!prev || prev.selectedStationIdx === null || prev.selectedDestIdx === null) {
+        return prev;
+      }
+      return {
+        ...prev,
+        selectedStationIdx: prev.selectedDestIdx,
+        selectedDestIdx: prev.selectedStationIdx,
+      };
+    });
   }, []);
 
   const handleBrushRange = useCallback((startDateIdx, endDateIdx) => {
@@ -80,6 +105,7 @@ export default function App() {
           stats={agg.kpis}
           meta={data.meta}
           selectedStation={selectedStation}
+          selectedRoute={agg.selectedRoute}
         />
 
         <FilterBar
@@ -94,10 +120,12 @@ export default function App() {
           <StationMap
             stationStats={agg.stationStats}
             selectedStationIdx={filters.selectedStationIdx}
+            selectedDestIdx={filters.selectedDestIdx}
             selectedFlows={agg.selectedFlows}
             hoveredDestIdx={hoveredDestIdx}
             rainfall={filters.rainfall}
             onSelectStation={handleSelectStation}
+            onSelectDest={handleSelectDest}
             onHoverDest={setHoveredDestIdx}
           />
 
@@ -105,16 +133,20 @@ export default function App() {
             <HourlyWeatherChart
               hourlySeries={agg.hourlySeries}
               selectedStation={selectedStation}
+              selectedRoute={agg.selectedRoute}
               rainfall={filters.rainfall}
             />
 
             <StationDetailCard
               rankedStations={agg.rankedStations}
               selectedStation={selectedStation}
+              selectedRoute={agg.selectedRoute}
               selectedFlows={agg.selectedFlows}
               selectedUnmappedDest={agg.selectedUnmappedDest}
               hoveredDestIdx={hoveredDestIdx}
               onSelectStation={handleSelectStation}
+              onSelectDest={handleSelectDest}
+              onFlipRoute={handleFlipRoute}
               onHoverDest={setHoveredDestIdx}
             />
           </div>
@@ -126,6 +158,7 @@ export default function App() {
           endDateIdx={filters.endDateIdx}
           rainfall={filters.rainfall}
           selectedStation={selectedStation}
+          selectedRoute={agg.selectedRoute}
           onBrushRange={handleBrushRange}
         />
       </div>

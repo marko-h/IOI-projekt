@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
+import { formatRate, formatSignedPct } from '../utils/aggregations';
 
 export default function HourlyWeatherChart({
   hourlySeries,
   selectedStation,
+  selectedRoute,
   rainfall,
 }) {
   const containerRef = useRef(null);
@@ -198,8 +200,6 @@ export default function HourlyWeatherChart({
       });
   }, [hourlySeries, size, rainfall]);
 
-  const formatAvg = (v) => (v === null ? '—' : v >= 10 ? v.toFixed(1) : v.toFixed(2));
-
   return (
     <section
       className="flex min-h-[185px] flex-[1.05] flex-col overflow-hidden bg-white"
@@ -211,9 +211,11 @@ export default function HourlyWeatherChart({
             Hourly Pattern: Dry vs. Rainy
           </h2>
           <p className="truncate text-[11px] text-slate-500">
-            {selectedStation
-              ? `Departures from ${selectedStation.name}`
-              : 'Average departures per hour (all stations)'}
+            {selectedRoute
+              ? `${selectedRoute.origin.name} → ${selectedRoute.dest.name}`
+              : selectedStation
+                ? `Departures from ${selectedStation.name}`
+                : 'Average departures per hour (all stations)'}
             {!hasAnyRainyHours ? ' · No rainy hours in current filter' : ''}
           </p>
         </div>
@@ -262,14 +264,14 @@ export default function HourlyWeatherChart({
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium text-amber-700">Dry:</span>
               <span className="tabular-nums">
-                <strong>{formatAvg(hover.item.dryAvg)}</strong>/hr{' '}
+                <strong>{formatRate(hover.item.dryAvg)}</strong>/hr{' '}
                 <span className="text-slate-500">({hover.item.dryHours}h)</span>
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium text-blue-700">Rainy:</span>
               <span className="tabular-nums">
-                <strong>{formatAvg(hover.item.rainyAvg)}</strong>/hr{' '}
+                <strong>{formatRate(hover.item.rainyAvg)}</strong>/hr{' '}
                 <span className="text-slate-500">({hover.item.rainyHours}h)</span>
               </span>
             </div>
@@ -281,8 +283,7 @@ export default function HourlyWeatherChart({
                     hover.item.changePct <= 0 ? 'text-red-600' : 'text-emerald-600'
                   }`}
                 >
-                  {hover.item.changePct >= 0 ? '+' : ''}
-                  {hover.item.changePct.toFixed(0)}%
+                  {formatSignedPct(hover.item.changePct)}
                 </strong>
               </div>
             )}

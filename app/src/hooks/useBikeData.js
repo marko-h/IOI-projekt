@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+const DATA_FILES = ['meta', 'stations', 'hours', 'trips'];
+
 export function useBikeData() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -11,25 +13,16 @@ export function useBikeData() {
     async function loadAll() {
       try {
         const base = import.meta.env.BASE_URL || './';
-        const [metaRes, stationsRes, hoursRes, tripsRes] = await Promise.all([
-          fetch(`${base}data/meta.json`),
-          fetch(`${base}data/stations.json`),
-          fetch(`${base}data/hours.json`),
-          fetch(`${base}data/trips.json`),
-        ]);
-
-        if (!metaRes.ok || !stationsRes.ok || !hoursRes.ok || !tripsRes.ok) {
-          throw new Error('Failed to load dashboard data files from public/data/.');
-        }
-
-        const [meta, stations, hours, trips] = await Promise.all([
-          metaRes.json(),
-          stationsRes.json(),
-          hoursRes.json(),
-          tripsRes.json(),
-        ]);
+        const results = await Promise.all(
+          DATA_FILES.map(async (name) => {
+            const res = await fetch(`${base}data/${name}.json`);
+            if (!res.ok) throw new Error(`Failed to load ${name}.json`);
+            return res.json();
+          })
+        );
 
         if (!cancelled) {
+          const [meta, stations, hours, trips] = results;
           setData({ meta, stations, hours, trips });
           setLoading(false);
         }

@@ -12,7 +12,7 @@ function getStationColors(rainfall) {
   return { fill: '#0d9488', stroke: '#0f766e' };
 }
 
-function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest) {
+function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest, onSelectDest) {
   const widthScale = d3.scaleSqrt().domain([1, maxFlowTrips]).range([1.8, 8.5]);
   const items = [];
 
@@ -39,6 +39,10 @@ function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest) {
 
     line.on('mouseover', () => onHoverDest(flow.destIdx));
     line.on('mouseout', () => onHoverDest((cur) => (cur === flow.destIdx ? null : cur)));
+    line.on('click', (ev) => {
+      L.DomEvent.stopPropagation(ev);
+      onSelectDest(flow.destIdx);
+    });
     line.addTo(flowLayer);
 
     const arrowSize = Math.max(8, Math.min(13, baseWeight + 4));
@@ -157,10 +161,12 @@ function drawStationMarkers({
 export default function StationMap({
   stationStats,
   selectedStationIdx,
+  selectedDestIdx,
   selectedFlows,
   hoveredDestIdx,
   rainfall,
   onSelectStation,
+  onSelectDest,
   onHoverDest,
 }) {
   const hostRef = useRef(null);
@@ -178,8 +184,14 @@ export default function StationMap({
 
   const visibleFlows = useMemo(() => {
     if (selectedStationIdx === null) return [];
-    return topN === 0 ? selectedFlows : selectedFlows.slice(0, topN);
-  }, [selectedStationIdx, selectedFlows, topN]);
+    if (topN === 0) return selectedFlows;
+    const sliced = selectedFlows.slice(0, topN);
+    if (selectedDestIdx !== null && !sliced.some((f) => f.destIdx === selectedDestIdx)) {
+      const extra = selectedFlows.find((f) => f.destIdx === selectedDestIdx);
+      if (extra) return [...sliced, extra];
+    }
+    return sliced;
+  }, [selectedStationIdx, selectedDestIdx, selectedFlows, topN]);
 
   const maxFlowTrips = useMemo(
     () => Math.max(1, d3.max(visibleFlows, (f) => f.trips) || 1),
@@ -188,6 +200,8 @@ export default function StationMap({
 
   const selectedStation =
     selectedStationIdx !== null ? stationStats[selectedStationIdx] : null;
+  const selectedDest =
+    selectedDestIdx !== null ? stationStats[selectedDestIdx] : null;
 
   useEffect(() => {
     if (!hostRef.current || mapRef.current) return;
@@ -200,6 +214,8 @@ export default function StationMap({
       maxZoom: 17,
       zoomControl: true,
     });
+
+    map.attributionControl.setPrefix(false);
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
@@ -243,7 +259,7 @@ export default function StationMap({
 
     flowItemsRef.current =
       selectedStationIdx !== null && visibleFlows.length > 0
-        ? drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest)
+        ? drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest, onSelectDest)
         : [];
 
     destMarkersRef.current = drawStationMarkers({
@@ -264,26 +280,24 @@ export default function StationMap({
     maxFlowTrips,
     rainfall,
     onSelectStation,
+    onSelectDest,
     onHoverDest,
   ]);
 
   useEffect(() => {
+    const hasFocus = hoveredDestIdx !== null || selectedDestIdx !== null;
+
     flowItemsRef.current.forEach(({ destIdx, line, arrowMarker, baseWeight, baseOpacity }) => {
-      const isHighlighted = hoveredDestIdx === destIdx;
-      const color = isHighlighted ? '#e11d48' : '#4f46e5';
-      const opacity =
-        hoveredDestIdx !== null
-          ? isHighlighted
-            ? 0.95
-            : 0.22
-          : baseOpacity;
+      const isActive = hoveredDestIdx === destIdx || selectedDestIdx === destIdx;
+      const color = isActive ? '#e11d48' : '#4f46e5';
+      const opacity = hasFocus ? (isActive ? 0.95 : 0.2) : baseOpacity;
 
       line.setStyle({
         color,
-        weight: isHighlighted ? baseWeight + 1.8 : baseWeight,
+        weight: isActive ? baseWeight + 1.8 : baseWeight,
         opacity,
       });
-      if (isHighlighted) line.bringToFront();
+      if (isActive) line.bringToFront();
 
       const el = arrowMarker.getElement();
       if (el) {
@@ -295,7 +309,7 @@ export default function StationMap({
     });
 
     destMarkersRef.current.forEach(({ idx, marker, baseStyle }) => {
-      if (hoveredDestIdx === idx) {
+      if (hoveredDestIdx === idx || selectedDestIdx === idx) {
         marker.setStyle({
           fillColor: '#e11d48',
           color: '#ffffff',
@@ -306,7 +320,7 @@ export default function StationMap({
         marker.setStyle(baseStyle);
       }
     });
-  }, [hoveredDestIdx, stationStats, selectedStationIdx, visibleFlows]);
+  }, [hoveredDestIdx, selectedDestIdx, stationStats, selectedStationIdx, visibleFlows]);
 
   const handleResetView = () => {
     mapRef.current?.setView(LJUBLJANA_CENTER, LJUBLJANA_ZOOM, { animate: true });
@@ -342,9 +356,11 @@ export default function StationMap({
             Station Activity &amp; Destination Flows
           </h2>
           <p className="truncate text-[11px] text-slate-500">
-            {selectedStation
-              ? `Top destinations from ${selectedStation.name}`
-              : 'Circle size shows departures. Click a station to see its destinations.'}
+            {selectedStation && selectedDest
+              ? `Route: ${selectedStation.name} → ${selectedDest.name}`
+              : selectedStation
+                ? `Top destinations from ${selectedStation.name}. Click a route to inspect it.`
+                : 'Circle size shows departures. Click a station to see its destinations.'}
           </p>
         </div>
 
@@ -375,13 +391,17 @@ export default function StationMap({
                   </button>
                 ))}
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
-                {selectedStation.name}
+              <span className="inline-flex max-w-[260px] items-center gap-1.5 rounded-[3px] border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
+                <span className="truncate">
+                  {selectedDest
+                    ? `${selectedStation.name} → ${selectedDest.name}`
+                    : selectedStation.name}
+                </span>
                 <button
                   type="button"
-                  aria-label="Clear selected station"
-                  className="cursor-pointer font-bold leading-none text-rose-800 hover:text-slate-900"
-                  onClick={() => onSelectStation(null)}
+                  aria-label={selectedDest ? 'Clear selected route' : 'Clear selected station'}
+                  className="shrink-0 cursor-pointer font-bold leading-none text-rose-800 hover:text-slate-900"
+                  onClick={() => (selectedDest ? onSelectDest(null) : onSelectStation(null))}
                 >
                   &times;
                 </button>

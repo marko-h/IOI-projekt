@@ -7,7 +7,7 @@
 A web dashboard for exploring historical bike-sharing trips in Ljubljana alongside hourly weather data (temperature and rainfall).
 
 Main views:
-- **Station map:** Station circle size shows the number of departures. Clicking a station shows its most common destinations and updates the charts.
+- **Station map:** Station circle size shows the number of departures. Clicking a station shows its most common destinations, and clicking a route inspects that route across all views.
 - **Hourly chart:** Compares average departures per hour of day for dry hours (< 0.1 mm rain) and rainy hours (>= 0.1 mm rain).
 - **Daily timeline:** Shows total daily departures from August 2022 to July 2023, marks the 13 days with no recorded trips, and supports dragging to filter by date.
 - **Filters:** Date range, temperature, weekday/weekend, season, and rainfall (rainfall filters the map and timeline while keeping both lines visible on the hourly chart).
@@ -33,4 +33,3 @@ npm run dev
 - Tailwind CSS
 - Leaflet (OpenStreetMap tiles)
 - D3.js
-- Lucide React

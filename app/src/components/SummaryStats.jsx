@@ -1,14 +1,9 @@
 import React from 'react';
+import { formatRate, formatSignedPct } from '../utils/aggregations';
 
-function formatAvg(v) {
-  if (v === null || Number.isNaN(v)) return '—';
-  return v >= 10 ? v.toFixed(1) : v.toFixed(2);
-}
-
-export default function SummaryStats({ stats, meta, selectedStation }) {
+export default function SummaryStats({ stats, meta, selectedStation, selectedRoute }) {
   const pct = stats.overallRainChangePct;
-  const pctText =
-    pct === null ? null : `${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`;
+  const pctText = formatSignedPct(pct);
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-300 bg-slate-50 px-4 py-2.5">
@@ -26,7 +21,7 @@ export default function SummaryStats({ stats, meta, selectedStation }) {
       <dl className="flex flex-wrap items-center divide-x divide-slate-300">
         <div className="pr-3.5 first:pl-0">
           <dt className="text-[10.5px] font-medium text-slate-500">
-            {selectedStation ? 'Station trips' : 'Trips'}
+            {selectedRoute ? 'Route trips' : selectedStation ? 'Station trips' : 'Trips'}
           </dt>
           <dd className="text-[14px] font-bold tabular-nums text-slate-900">
             {stats.displayedTrips.toLocaleString()}
@@ -44,14 +39,14 @@ export default function SummaryStats({ stats, meta, selectedStation }) {
         <div className="px-3.5">
           <dt className="text-[10.5px] font-medium text-slate-500">Dry avg/hr</dt>
           <dd className="text-[14px] font-bold tabular-nums text-amber-600">
-            {formatAvg(stats.dryAvgHr)}
+            {formatRate(stats.dryAvgHr)}
           </dd>
         </div>
 
         <div className="px-3.5">
           <dt className="text-[10.5px] font-medium text-slate-500">Rainy avg/hr</dt>
           <dd className="flex items-baseline gap-1.5 text-[14px] font-bold tabular-nums text-blue-600">
-            <span>{formatAvg(stats.rainyAvgHr)}</span>
+            <span>{formatRate(stats.rainyAvgHr)}</span>
             {pctText && (
               <span
                 className={`text-[11.5px] font-semibold ${
