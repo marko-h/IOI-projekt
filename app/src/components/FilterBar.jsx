@@ -1,10 +1,9 @@
 import React from 'react';
-import { CloudRain, RotateCcw, Sun, Thermometer } from 'lucide-react';
 import { SEASON_NAMES } from '../utils/aggregations';
 
-function segClass(active, activeStyle = 'bg-white font-semibold text-slate-900 shadow-sm') {
-  return `inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[11.5px] font-medium transition ${
-    active ? activeStyle : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'
+function btnClass(active, activeStyle = 'bg-slate-900 text-white') {
+  return `whitespace-nowrap px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+    active ? activeStyle : 'bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900'
   }`;
 }
 
@@ -34,62 +33,56 @@ export default function FilterBar({
 
   const tempPresets = [
     { label: 'All', min: minBound, max: maxBound },
-    { label: '< 5°', min: minBound, max: 5 },
+    { label: '<5°', min: minBound, max: 5 },
     { label: '5–18°', min: 5, max: 18 },
-    { label: '> 18°', min: 18, max: maxBound },
+    { label: '>18°', min: 18, max: maxBound },
   ];
 
   return (
     <section
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm"
+      className="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-slate-300 bg-white px-4 py-1.5"
       aria-label="Dashboard filters"
     >
-      {/* Rainfall */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          Rainfall
-          <span className="rounded-full bg-blue-100 px-1.5 text-[9.5px] font-medium normal-case tracking-normal text-blue-700">
-            Map &amp; Timeline
-          </span>
-        </div>
+      <div className="flex items-center gap-2">
+        <span
+          className="text-[11px] font-medium text-slate-600"
+          title="Applies to map and daily timeline; hourly chart always shows both"
+        >
+          Rain
+        </span>
         <div
-          className="inline-flex gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+          className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
           role="group"
           aria-label="Rainfall condition"
         >
           <button
             type="button"
-            className={segClass(filters.rainfall === 'all')}
+            className={btnClass(filters.rainfall === 'all')}
             onClick={() => onChange({ rainfall: 'all' })}
           >
-            All hours
+            All
           </button>
           <button
             type="button"
-            className={segClass(filters.rainfall === 'dry', 'bg-amber-100 font-semibold text-amber-900')}
+            className={btnClass(filters.rainfall === 'dry', 'bg-amber-600 text-white')}
             onClick={() => onChange({ rainfall: 'dry' })}
           >
-            <Sun size={12} />
             Dry
           </button>
           <button
             type="button"
-            className={segClass(filters.rainfall === 'rainy', 'bg-blue-100 font-semibold text-blue-800')}
+            className={btnClass(filters.rainfall === 'rainy', 'bg-blue-600 text-white')}
             onClick={() => onChange({ rainfall: 'rainy' })}
           >
-            <CloudRain size={12} />
             Rainy
           </button>
         </div>
       </div>
 
-      {/* Day Type */}
-      <div className="flex flex-col gap-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          Day Type
-        </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium text-slate-600">Days</span>
         <div
-          className="inline-flex gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+          className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
           role="group"
           aria-label="Weekday or weekend"
         >
@@ -101,7 +94,7 @@ export default function FilterBar({
             <button
               key={val}
               type="button"
-              className={segClass(filters.dayType === val)}
+              className={btnClass(filters.dayType === val)}
               onClick={() => onChange({ dayType: val })}
             >
               {label}
@@ -110,13 +103,10 @@ export default function FilterBar({
         </div>
       </div>
 
-      {/* Season */}
-      <div className="flex flex-col gap-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          Season
-        </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium text-slate-600">Season</span>
         <div
-          className="inline-flex gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+          className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
           role="group"
           aria-label="Season"
         >
@@ -124,7 +114,7 @@ export default function FilterBar({
             <button
               key={val}
               type="button"
-              className={segClass(filters.season === val)}
+              className={btnClass(filters.season === val)}
               onClick={() => onChange({ season: val })}
             >
               {val === 'all' ? 'All' : val}
@@ -133,110 +123,99 @@ export default function FilterBar({
         </div>
       </div>
 
-      {/* Temperature Range */}
-      <div className="flex min-w-[215px] flex-col gap-1">
-        <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          <Thermometer size={11} />
-          Temperature:{' '}
-          <strong className="font-bold text-slate-900">
-            {filters.tempMin}°C – {filters.tempMax}°C
-          </strong>
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-medium text-slate-600">
+          Temp{' '}
+          <span className="inline-block min-w-[82px] font-semibold tabular-nums text-slate-900">
+            {filters.tempMin}°C <span className="font-normal text-slate-400">to</span> {filters.tempMax}°C
+          </span>
+        </span>
+        <div className="relative flex h-5 w-24 items-center">
+          <div className="absolute inset-x-0 h-[3px] bg-slate-200" />
+          <div
+            className="absolute h-[3px] bg-slate-800"
+            style={{
+              left: `${fillLeftPct}%`,
+              width: `${Math.max(0, fillRightPct - fillLeftPct)}%`,
+            }}
+          />
+          <input
+            type="range"
+            aria-label="Minimum temperature"
+            className="temp-range pointer-events-none absolute h-1 w-full appearance-none bg-transparent"
+            style={{ zIndex: filters.tempMin > maxBound - 3 ? 20 : 10 }}
+            min={minBound}
+            max={maxBound}
+            step={1}
+            value={filters.tempMin}
+            onChange={(e) =>
+              onChange({ tempMin: Math.min(Number(e.target.value), filters.tempMax) })
+            }
+          />
+          <input
+            type="range"
+            aria-label="Maximum temperature"
+            className="temp-range pointer-events-none absolute h-1 w-full appearance-none bg-transparent"
+            style={{ zIndex: 15 }}
+            min={minBound}
+            max={maxBound}
+            step={1}
+            value={filters.tempMax}
+            onChange={(e) =>
+              onChange({ tempMax: Math.max(Number(e.target.value), filters.tempMin) })
+            }
+          />
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative flex h-6 w-36 items-center">
-            <div className="absolute inset-x-0 h-1 rounded-full bg-slate-200" />
-            <div
-              className="absolute h-1 rounded-full bg-gradient-to-r from-blue-500 to-amber-500"
-              style={{
-                left: `${fillLeftPct}%`,
-                width: `${Math.max(0, fillRightPct - fillLeftPct)}%`,
-              }}
-            />
-            <input
-              type="range"
-              aria-label="Minimum temperature"
-              className="temp-range pointer-events-none absolute h-1 w-full appearance-none bg-transparent"
-              style={{ zIndex: filters.tempMin > maxBound - 3 ? 20 : 10 }}
-              min={minBound}
-              max={maxBound}
-              step={1}
-              value={filters.tempMin}
-              onChange={(e) =>
-                onChange({ tempMin: Math.min(Number(e.target.value), filters.tempMax) })
-              }
-            />
-            <input
-              type="range"
-              aria-label="Maximum temperature"
-              className="temp-range pointer-events-none absolute h-1 w-full appearance-none bg-transparent"
-              style={{ zIndex: 15 }}
-              min={minBound}
-              max={maxBound}
-              step={1}
-              value={filters.tempMax}
-              onChange={(e) =>
-                onChange({ tempMax: Math.max(Number(e.target.value), filters.tempMin) })
-              }
-            />
-          </div>
-
-          <div className="flex gap-1">
-            {tempPresets.map((p) => {
-              const active = filters.tempMin === p.min && filters.tempMax === p.max;
-              return (
-                <button
-                  key={p.label}
-                  type="button"
-                  className={`rounded border px-1.5 py-0.5 text-[10.5px] transition ${
-                    active
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900'
-                  }`}
-                  onClick={() => onChange({ tempMin: p.min, tempMax: p.max })}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-          </div>
+        <div className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300">
+          {tempPresets.map((p) => {
+            const active = filters.tempMin === p.min && filters.tempMax === p.max;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                className={`cursor-pointer px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums transition-colors ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+                onClick={() => onChange({ tempMin: p.min, tempMax: p.max })}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Date Range */}
-      <div className="flex flex-col gap-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          Date Range
-        </div>
-        <div className="flex items-center gap-1.5">
-          <input
-            type="date"
-            aria-label="Start date"
-            className="h-[27px] rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[11.5px] text-slate-900"
-            min={dates[0]}
-            max={dates[filters.endDateIdx]}
-            value={dates[filters.startDateIdx]}
-            onChange={handleStartDate}
-          />
-          <span className="text-[11px] text-slate-500">to</span>
-          <input
-            type="date"
-            aria-label="End date"
-            className="h-[27px] rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[11.5px] text-slate-900"
-            min={dates[filters.startDateIdx]}
-            max={dates[dates.length - 1]}
-            value={dates[filters.endDateIdx]}
-            onChange={handleEndDate}
-          />
-        </div>
+      <div className="flex items-center gap-1.5">
+        <span className="text-[11px] font-medium text-slate-600">Dates</span>
+        <input
+          type="date"
+          aria-label="Start date"
+          className="h-[26px] rounded-[3px] border border-slate-300 bg-white px-1.5 text-[11px] tabular-nums text-slate-900"
+          min={dates[0]}
+          max={dates[filters.endDateIdx]}
+          value={dates[filters.startDateIdx]}
+          onChange={handleStartDate}
+        />
+        <span className="text-[11px] text-slate-400">–</span>
+        <input
+          type="date"
+          aria-label="End date"
+          className="h-[26px] rounded-[3px] border border-slate-300 bg-white px-1.5 text-[11px] tabular-nums text-slate-900"
+          min={dates[filters.startDateIdx]}
+          max={dates[dates.length - 1]}
+          value={dates[filters.endDateIdx]}
+          onChange={handleEndDate}
+        />
       </div>
 
       <button
         type="button"
         disabled={isDefault}
         onClick={onReset}
-        className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-900 transition hover:bg-slate-100 disabled:cursor-default disabled:opacity-40"
+        className="ml-auto cursor-pointer rounded-[3px] border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 transition-colors hover:bg-slate-100 disabled:cursor-default disabled:opacity-40"
       >
-        <RotateCcw size={13} />
         Reset
       </button>
     </section>

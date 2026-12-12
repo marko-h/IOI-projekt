@@ -74,8 +74,8 @@ export default function App() {
       : null;
 
   return (
-    <div className="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased lg:h-screen lg:overflow-hidden">
-      <div className="mx-auto flex h-full max-w-[1680px] flex-col gap-2 px-3 py-2">
+    <div className="min-h-screen bg-slate-100 text-slate-900 antialiased lg:h-screen lg:overflow-hidden">
+      <div className="mx-auto flex h-full max-w-[1680px] flex-col border-x border-slate-300 bg-white">
         <SummaryStats
           stats={agg.kpis}
           meta={data.meta}
@@ -90,7 +90,7 @@ export default function App() {
           onReset={handleReset}
         />
 
-        <main className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[1.38fr_1fr]">
+        <main className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-slate-300 lg:grid-cols-[1.4fr_1fr] lg:divide-x lg:divide-y-0">
           <StationMap
             stationStats={agg.stationStats}
             selectedStationIdx={filters.selectedStationIdx}
@@ -101,7 +101,7 @@ export default function App() {
             onHoverDest={setHoveredDestIdx}
           />
 
-          <div className="flex min-h-0 flex-col gap-2">
+          <div className="flex min-h-0 flex-col divide-y divide-slate-300">
             <HourlyWeatherChart
               hourlySeries={agg.hourlySeries}
               selectedStation={selectedStation}

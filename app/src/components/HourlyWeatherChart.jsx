@@ -34,7 +34,7 @@ export default function HourlyWeatherChart({
     svg.selectAll('*').remove();
 
     const { width, height } = size;
-    const margin = { top: 14, right: 16, bottom: 30, left: 42 };
+    const margin = { top: 14, right: 16, bottom: 28, left: 42 };
     const innerW = Math.max(10, width - margin.left - margin.right);
     const innerH = Math.max(10, height - margin.top - margin.bottom);
 
@@ -49,98 +49,56 @@ export default function HourlyWeatherChart({
     const y = d3.scaleLinear().domain([0, maxY * 1.14]).nice().range([innerH, 0]);
     const x = d3.scaleLinear().domain([0, 23]).range([0, innerW]);
 
-    g.append('g')
-      .call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''))
-      .call((axis) => axis.select('.domain').remove())
-      .call((axis) =>
-        axis
-          .selectAll('line')
-          .attr('stroke', '#e2e8f0')
-          .attr('stroke-dasharray', '2,2')
-      );
+    const grid = g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
+    grid.select('.domain').remove();
+    grid.selectAll('line').attr('stroke', '#e2e8f0');
 
-    g.append('g')
+    const xAxis = g
+      .append('g')
       .attr('transform', `translate(0,${innerH})`)
       .call(
         d3
           .axisBottom(x)
           .tickValues([0, 3, 6, 9, 12, 15, 18, 21, 23])
           .tickFormat((h) => `${String(h).padStart(2, '0')}h`)
-      )
-      .call((axis) => axis.select('.domain').attr('stroke', '#cbd5e1'))
-      .call((axis) => axis.selectAll('line').attr('stroke', '#cbd5e1'))
-      .call((axis) =>
-        axis.selectAll('text').attr('fill', '#64748b').attr('font-size', 10)
       );
+    xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
+    xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
-    g.append('g')
-      .call(d3.axisLeft(y).ticks(4))
-      .call((axis) => axis.select('.domain').remove())
-      .call((axis) => axis.selectAll('line').remove())
-      .call((axis) =>
-        axis.selectAll('text').attr('fill', '#64748b').attr('font-size', 10)
-      );
+    const yAxis = g.append('g').call(d3.axisLeft(y).ticks(4));
+    yAxis.selectAll('.domain, line').remove();
+    yAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
     g.append('text')
       .attr('transform', 'rotate(-90)')
       .attr('x', -innerH / 2)
       .attr('y', -32)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#64748b')
+      .attr('fill', '#475569')
       .attr('font-size', 9.5)
       .attr('font-weight', 600)
       .text('Avg. trips / hr');
 
-    const dryOpacity = rainfall === 'rainy' ? 0.34 : 1;
-    const rainyOpacity = rainfall === 'dry' ? 0.34 : 1;
-
-    const dryArea = d3
-      .area()
-      .defined((d) => d.dryAvg !== null)
-      .x((d) => x(d.hour))
-      .y0(innerH)
-      .y1((d) => y(d.dryAvg))
-      .curve(d3.curveMonotoneX);
-
-    const rainyArea = d3
-      .area()
-      .defined((d) => d.rainyAvg !== null)
-      .x((d) => x(d.hour))
-      .y0(innerH)
-      .y1((d) => y(d.rainyAvg))
-      .curve(d3.curveMonotoneX);
+    const dryOpacity = rainfall === 'rainy' ? 0.3 : 1;
+    const rainyOpacity = rainfall === 'dry' ? 0.3 : 1;
 
     const dryLine = d3
       .line()
       .defined((d) => d.dryAvg !== null)
       .x((d) => x(d.hour))
-      .y((d) => y(d.dryAvg))
-      .curve(d3.curveMonotoneX);
+      .y((d) => y(d.dryAvg));
 
     const rainyLine = d3
       .line()
       .defined((d) => d.rainyAvg !== null)
       .x((d) => x(d.hour))
-      .y((d) => y(d.rainyAvg))
-      .curve(d3.curveMonotoneX);
-
-    g.append('path')
-      .datum(hourlySeries)
-      .attr('fill', '#d97706')
-      .attr('fill-opacity', 0.08 * dryOpacity)
-      .attr('d', dryArea);
-
-    g.append('path')
-      .datum(hourlySeries)
-      .attr('fill', '#2563eb')
-      .attr('fill-opacity', 0.1 * rainyOpacity)
-      .attr('d', rainyArea);
+      .y((d) => y(d.rainyAvg));
 
     g.append('path')
       .datum(hourlySeries)
       .attr('fill', 'none')
       .attr('stroke', '#d97706')
-      .attr('stroke-width', 2.4)
+      .attr('stroke-width', 2.2)
       .attr('stroke-opacity', dryOpacity)
       .attr('d', dryLine);
 
@@ -148,7 +106,7 @@ export default function HourlyWeatherChart({
       .datum(hourlySeries)
       .attr('fill', 'none')
       .attr('stroke', '#2563eb')
-      .attr('stroke-width', 2.4)
+      .attr('stroke-width', 2.2)
       .attr('stroke-opacity', rainyOpacity)
       .attr('d', rainyLine);
 
@@ -170,30 +128,29 @@ export default function HourlyWeatherChart({
       .attr('fill', '#2563eb')
       .attr('fill-opacity', rainyOpacity);
 
-    // Hover guide line and dots
     const hoverLine = g
       .append('line')
       .attr('y1', 0)
       .attr('y2', innerH)
       .attr('stroke', '#64748b')
       .attr('stroke-width', 1)
-      .attr('stroke-dasharray', '3,3')
+      .attr('stroke-dasharray', '2,2')
       .style('display', 'none');
 
     const hoverDryDot = g
       .append('circle')
-      .attr('r', 4.5)
+      .attr('r', 4.2)
       .attr('fill', '#d97706')
       .attr('stroke', '#ffffff')
-      .attr('stroke-width', 1.8)
+      .attr('stroke-width', 1.6)
       .style('display', 'none');
 
     const hoverRainyDot = g
       .append('circle')
-      .attr('r', 4.5)
+      .attr('r', 4.2)
       .attr('fill', '#2563eb')
       .attr('stroke', '#ffffff')
-      .attr('stroke-width', 1.8)
+      .attr('stroke-width', 1.6)
       .style('display', 'none');
 
     g.append('rect')
@@ -245,13 +202,13 @@ export default function HourlyWeatherChart({
 
   return (
     <section
-      className="flex min-h-[185px] flex-[1.05] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+      className="flex min-h-[185px] flex-[1.05] flex-col overflow-hidden bg-white"
       aria-label="Hourly rainy vs dry chart"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/50 px-3 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-bold text-slate-900">
-            Hourly Pattern: Dry vs. Rainy Hours
+          <h2 className="text-[12.5px] font-semibold text-slate-900">
+            Hourly Pattern: Dry vs. Rainy
           </h2>
           <p className="truncate text-[11px] text-slate-500">
             {selectedStation
@@ -261,19 +218,19 @@ export default function HourlyWeatherChart({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5 text-[11px] text-slate-600">
+        <div className="flex shrink-0 items-center gap-3 text-[11px] text-slate-700">
           <span
             className="inline-flex items-center gap-1.5 font-medium"
-            style={{ opacity: rainfall === 'rainy' ? 0.45 : 1 }}
+            style={{ opacity: rainfall === 'rainy' ? 0.4 : 1 }}
           >
-            <span className="h-[3px] w-2.5 rounded-full bg-amber-600" />
+            <span className="h-[2.5px] w-3 bg-amber-600" />
             Dry
           </span>
           <span
             className="inline-flex items-center gap-1.5 font-medium"
-            style={{ opacity: rainfall === 'dry' ? 0.45 : 1 }}
+            style={{ opacity: rainfall === 'dry' ? 0.4 : 1 }}
           >
-            <span className="h-[3px] w-2.5 rounded-full bg-blue-600" />
+            <span className="h-[2.5px] w-3 bg-blue-600" />
             Rainy
           </span>
         </div>
@@ -290,7 +247,7 @@ export default function HourlyWeatherChart({
 
         {hover && (
           <div
-            className="pointer-events-none absolute top-2.5 z-30 whitespace-nowrap rounded-lg bg-slate-900/95 px-2.5 py-2 text-[11px] leading-snug text-slate-50 shadow-lg"
+            className="pointer-events-none absolute top-2.5 z-30 whitespace-nowrap rounded-[3px] border border-slate-400 bg-white px-2.5 py-1.5 text-[11px] leading-snug text-slate-900 shadow-sm"
             style={{
               left:
                 hover.x > hover.containerW * 0.56
@@ -298,31 +255,31 @@ export default function HourlyWeatherChart({
                   : hover.x + 12,
             }}
           >
-            <div className="mb-0.5 font-bold text-white">
-              {String(hover.item.hour).padStart(2, '0')}:00 –{' '}
+            <div className="mb-1 border-b border-slate-200 pb-0.5 font-semibold tabular-nums text-slate-900">
+              {String(hover.item.hour).padStart(2, '0')}:00–
               {String((hover.item.hour + 1) % 24).padStart(2, '0')}:00
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-amber-300">Dry avg:</span>
-              <span>
+              <span className="font-medium text-amber-700">Dry:</span>
+              <span className="tabular-nums">
                 <strong>{formatAvg(hover.item.dryAvg)}</strong>/hr{' '}
-                <span className="text-slate-400">({hover.item.dryHours}h)</span>
+                <span className="text-slate-500">({hover.item.dryHours}h)</span>
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-blue-300">Rainy avg:</span>
-              <span>
+              <span className="font-medium text-blue-700">Rainy:</span>
+              <span className="tabular-nums">
                 <strong>{formatAvg(hover.item.rainyAvg)}</strong>/hr{' '}
-                <span className="text-slate-400">({hover.item.rainyHours}h)</span>
+                <span className="text-slate-500">({hover.item.rainyHours}h)</span>
               </span>
             </div>
             {hover.item.changePct !== null && (
-              <div className="mt-1 flex items-center justify-between gap-3 border-t border-white/15 pt-1">
-                <span className="text-slate-300">Rain impact:</span>
+              <div className="mt-1 flex items-center justify-between gap-3 border-t border-slate-200 pt-1">
+                <span className="text-slate-600">Change:</span>
                 <strong
-                  className={
-                    hover.item.changePct <= 0 ? 'text-red-300' : 'text-green-300'
-                  }
+                  className={`tabular-nums ${
+                    hover.item.changePct <= 0 ? 'text-red-600' : 'text-emerald-600'
+                  }`}
                 >
                   {hover.item.changePct >= 0 ? '+' : ''}
                   {hover.item.changePct.toFixed(0)}%

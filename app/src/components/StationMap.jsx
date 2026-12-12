@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import * as d3 from 'd3';
-import { Maximize2, X } from 'lucide-react';
 import { buildCurvedArc, escapeHtml } from '../utils/mapGeometry';
 
 const LJUBLJANA_CENTER = [46.063, 14.516];
@@ -13,28 +12,21 @@ function getStationColors(rainfall) {
   return { fill: '#0d9488', stroke: '#0f766e' };
 }
 
-function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, hoveredDestIdx, onHoverDest) {
+function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest) {
   const widthScale = d3.scaleSqrt().domain([1, maxFlowTrips]).range([1.8, 8.5]);
+  const items = [];
 
-  // Draw smaller routes first so busier ones stay on top
   [...visibleFlows].reverse().forEach((flow) => {
     if (flow.origin.id === flow.dest.id) return;
-    const isHighlighted = hoveredDestIdx === flow.destIdx;
     const { pts, arrowPos, angleDeg } = buildCurvedArc(flow.origin, flow.dest);
-    const weight = widthScale(flow.trips);
-    const color = isHighlighted ? '#e11d48' : '#4f46e5';
-    const opacity =
-      hoveredDestIdx !== null
-        ? isHighlighted
-          ? 0.95
-          : 0.22
-        : 0.38 + 0.45 * (flow.trips / maxFlowTrips);
+    const baseWeight = widthScale(flow.trips);
+    const baseOpacity = 0.4 + 0.45 * (flow.trips / maxFlowTrips);
 
     const line = L.polyline(pts, {
       pane: 'flowPane',
-      color,
-      weight: isHighlighted ? weight + 1.8 : weight,
-      opacity,
+      color: '#4f46e5',
+      weight: baseWeight,
+      opacity: baseOpacity,
       lineCap: 'round',
     });
 
@@ -46,26 +38,30 @@ function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, hoveredDestIdx, onH
     );
 
     line.on('mouseover', () => onHoverDest(flow.destIdx));
-    line.on('mouseout', () => onHoverDest(null));
+    line.on('mouseout', () => onHoverDest((cur) => (cur === flow.destIdx ? null : cur)));
     line.addTo(flowLayer);
 
-    const arrowSize = Math.max(8, Math.min(13, weight + 4));
+    const arrowSize = Math.max(8, Math.min(13, baseWeight + 4));
     const arrowIcon = L.divIcon({
       className: '',
       iconSize: [arrowSize, arrowSize],
       iconAnchor: [arrowSize / 2, arrowSize / 2],
       html: `<svg width="${arrowSize}" height="${arrowSize}" viewBox="0 0 12 12" style="transform: rotate(${angleDeg.toFixed(
         1
-      )}deg); display: block; pointer-events: none; opacity: ${Math.min(1, opacity + 0.18).toFixed(
+      )}deg); display: block; pointer-events: none; opacity: ${Math.min(1, baseOpacity + 0.18).toFixed(
         2
-      )};"><polygon points="2,1 11,6 2,11 4.5,6" fill="${color}" /></svg>`,
+      )};"><polygon points="2,1 11,6 2,11 4.5,6" fill="#4f46e5" /></svg>`,
     });
-    L.marker(arrowPos, {
+    const arrowMarker = L.marker(arrowPos, {
       pane: 'flowPane',
       icon: arrowIcon,
       interactive: false,
     }).addTo(flowLayer);
+
+    items.push({ destIdx: flow.destIdx, line, arrowMarker, baseWeight, baseOpacity });
   });
+
+  return items;
 }
 
 function drawStationMarkers({
@@ -74,44 +70,37 @@ function drawStationMarkers({
   maxDepartures,
   selectedStationIdx,
   destTripLookup,
-  hoveredDestIdx,
   rainfall,
   onSelectStation,
   onHoverDest,
 }) {
   const radiusScale = d3.scaleSqrt().domain([0, maxDepartures]).range([4.5, 19]);
   const { fill: baseFill, stroke: baseStroke } = getStationColors(rainfall);
+  const destMarkers = [];
 
-  // Draw larger circles first so smaller nearby stations stay clickable
   const orderedStations = [...stationStats].sort((a, b) => b.departures - a.departures);
 
   orderedStations.forEach((st) => {
     const isSelected = st.idx === selectedStationIdx;
     const isDest = destTripLookup.has(st.idx);
-    const isHoveredDest = hoveredDestIdx === st.idx;
     const hasTrips = st.departures > 0;
 
     let fillColor = hasTrips ? baseFill : '#cbd5e1';
     let color = hasTrips ? baseStroke : '#94a3b8';
-    let fillOpacity = hasTrips ? 0.78 : 0.45;
-    let weight = 1.4;
+    let fillOpacity = hasTrips ? 0.8 : 0.45;
+    let weight = 1.3;
 
     if (selectedStationIdx !== null) {
       if (isSelected) {
         fillColor = '#e11d48';
         color = '#881337';
         fillOpacity = 0.94;
-        weight = 2.6;
-      } else if (isHoveredDest) {
-        fillColor = '#e11d48';
-        color = '#ffffff';
-        fillOpacity = 0.95;
-        weight = 2.4;
+        weight = 2.5;
       } else if (isDest) {
         fillColor = '#4f46e5';
         color = '#ffffff';
-        fillOpacity = 0.85;
-        weight = 1.8;
+        fillOpacity = 0.86;
+        weight = 1.7;
       } else {
         fillOpacity = hasTrips ? 0.34 : 0.2;
         weight = 1;
@@ -124,13 +113,11 @@ function drawStationMarkers({
         ? Math.max(4, baseRadius * 0.72)
         : baseRadius;
 
+    const baseStyle = { fillColor, color, weight, fillOpacity };
     const marker = L.circleMarker([st.lat, st.lon], {
       pane: isSelected ? 'selectedPane' : 'stationPane',
       radius: isSelected ? Math.max(baseRadius * 0.9, 9) : radius,
-      fillColor,
-      color,
-      weight,
-      fillOpacity,
+      ...baseStyle,
     });
 
     const rainDeltaStr =
@@ -138,7 +125,7 @@ function drawStationMarkers({
         ? `${st.rainChangePct >= 0 ? '+' : ''}${st.rainChangePct.toFixed(0)}% in rain`
         : 'n/a in rain';
     const destLine = isDest
-      ? `<br/><span style="color:#a5b4fc">Trips from selected: <strong>${destTripLookup.get(
+      ? `<br/><span style="color:#4f46e5">Trips from selected: <strong>${destTripLookup.get(
           st.idx
         )}</strong></span>`
       : '';
@@ -155,13 +142,16 @@ function drawStationMarkers({
       onSelectStation(isSelected ? null : st.idx);
     });
 
-    if (isDest) {
+    if (isDest && !isSelected) {
       marker.on('mouseover', () => onHoverDest(st.idx));
-      marker.on('mouseout', () => onHoverDest(null));
+      marker.on('mouseout', () => onHoverDest((cur) => (cur === st.idx ? null : cur)));
+      destMarkers.push({ idx: st.idx, marker, baseStyle });
     }
 
     marker.addTo(stationLayer);
   });
+
+  return destMarkers;
 }
 
 export default function StationMap({
@@ -177,6 +167,8 @@ export default function StationMap({
   const mapRef = useRef(null);
   const flowLayerRef = useRef(null);
   const stationLayerRef = useRef(null);
+  const flowItemsRef = useRef([]);
+  const destMarkersRef = useRef([]);
   const [topN, setTopN] = useState(10);
 
   const maxDepartures = useMemo(
@@ -197,7 +189,6 @@ export default function StationMap({
   const selectedStation =
     selectedStationIdx !== null ? stationStats[selectedStationIdx] : null;
 
-  // Initialize Leaflet map 
   useEffect(() => {
     if (!hostRef.current || mapRef.current) return;
 
@@ -240,7 +231,6 @@ export default function StationMap({
     };
   }, []);
 
-  // Re-draw station markers and destination flows when filters change
   useEffect(() => {
     const flowLayer = flowLayerRef.current;
     const stationLayer = stationLayerRef.current;
@@ -251,17 +241,17 @@ export default function StationMap({
 
     const destTripLookup = new Map(visibleFlows.map((f) => [f.destIdx, f.trips]));
 
-    if (selectedStationIdx !== null && visibleFlows.length > 0) {
-      drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, hoveredDestIdx, onHoverDest);
-    }
+    flowItemsRef.current =
+      selectedStationIdx !== null && visibleFlows.length > 0
+        ? drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest)
+        : [];
 
-    drawStationMarkers({
+    destMarkersRef.current = drawStationMarkers({
       stationLayer,
       stationStats,
       maxDepartures,
       selectedStationIdx,
       destTripLookup,
-      hoveredDestIdx,
       rainfall,
       onSelectStation,
       onHoverDest,
@@ -270,13 +260,53 @@ export default function StationMap({
     stationStats,
     selectedStationIdx,
     visibleFlows,
-    hoveredDestIdx,
     maxDepartures,
     maxFlowTrips,
     rainfall,
     onSelectStation,
     onHoverDest,
   ]);
+
+  useEffect(() => {
+    flowItemsRef.current.forEach(({ destIdx, line, arrowMarker, baseWeight, baseOpacity }) => {
+      const isHighlighted = hoveredDestIdx === destIdx;
+      const color = isHighlighted ? '#e11d48' : '#4f46e5';
+      const opacity =
+        hoveredDestIdx !== null
+          ? isHighlighted
+            ? 0.95
+            : 0.22
+          : baseOpacity;
+
+      line.setStyle({
+        color,
+        weight: isHighlighted ? baseWeight + 1.8 : baseWeight,
+        opacity,
+      });
+      if (isHighlighted) line.bringToFront();
+
+      const el = arrowMarker.getElement();
+      if (el) {
+        const svg = el.querySelector('svg');
+        const poly = el.querySelector('polygon');
+        if (svg) svg.style.opacity = Math.min(1, opacity + 0.18).toFixed(2);
+        if (poly) poly.setAttribute('fill', color);
+      }
+    });
+
+    destMarkersRef.current.forEach(({ idx, marker, baseStyle }) => {
+      if (hoveredDestIdx === idx) {
+        marker.setStyle({
+          fillColor: '#e11d48',
+          color: '#ffffff',
+          fillOpacity: 0.95,
+          weight: 2.2,
+        });
+      } else {
+        marker.setStyle(baseStyle);
+      }
+    });
+  }, [hoveredDestIdx, stationStats, selectedStationIdx, visibleFlows]);
 
   const handleResetView = () => {
     mapRef.current?.setView(LJUBLJANA_CENTER, LJUBLJANA_ZOOM, { animate: true });
@@ -303,18 +333,18 @@ export default function StationMap({
 
   return (
     <section
-      className="relative flex min-h-[380px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:min-h-0"
+      className="relative flex min-h-[380px] flex-col overflow-hidden bg-white lg:min-h-0"
       aria-label="Ljubljana station map"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/50 px-3 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-bold text-slate-900">
+          <h2 className="text-[12.5px] font-semibold text-slate-900">
             Station Activity &amp; Destination Flows
           </h2>
           <p className="truncate text-[11px] text-slate-500">
             {selectedStation
               ? `Top destinations from ${selectedStation.name}`
-              : 'Marker size shows departures. Click a station to see its destinations.'}
+              : 'Circle size shows departures. Click a station to see its destinations.'}
           </p>
         </div>
 
@@ -322,7 +352,7 @@ export default function StationMap({
           {selectedStation && (
             <>
               <div
-                className="inline-flex gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
                 role="group"
                 aria-label="Destination count"
               >
@@ -334,10 +364,10 @@ export default function StationMap({
                   <button
                     key={val}
                     type="button"
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                    className={`cursor-pointer px-2 py-0.5 text-[11px] font-medium transition-colors ${
                       topN === val
-                        ? 'bg-white font-semibold text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                     onClick={() => setTopN(val)}
                   >
@@ -345,36 +375,38 @@ export default function StationMap({
                   </button>
                 ))}
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-100 px-2.5 py-0.5 text-[11.5px] font-semibold text-rose-800">
+              <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
                 {selectedStation.name}
                 <button
                   type="button"
                   aria-label="Clear selected station"
-                  className="grid place-items-center text-rose-800 hover:text-rose-950"
+                  className="cursor-pointer font-bold leading-none text-rose-800 hover:text-slate-900"
                   onClick={() => onSelectStation(null)}
                 >
-                  <X size={13} />
+                  &times;
                 </button>
               </span>
             </>
           )}
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            className="cursor-pointer rounded-[3px] border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
             title="Reset Ljubljana map view"
             onClick={handleResetView}
           >
-            <Maximize2 size={12} />
-            Fit
+            Reset view
           </button>
         </div>
       </div>
 
-      <div className="relative min-h-[340px] w-full flex-1 lg:min-h-0">
+      <div
+        className="relative min-h-[340px] w-full flex-1 lg:min-h-0"
+        onMouseLeave={() => onHoverDest(null)}
+      >
         <div ref={hostRef} className="z-[1] h-full w-full" />
 
-        <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-200 bg-white/95 px-2.5 py-2 text-[10.5px] text-slate-600 shadow-md">
-          <div className="mb-1.5 font-bold text-slate-900">
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-[3px] border border-slate-300 bg-white/95 px-2.5 py-2 text-[10.5px] text-slate-600">
+          <div className="mb-1.5 font-semibold text-slate-900">
             Departures ({rainfall === 'all' ? 'All hours' : rainfall === 'dry' ? 'Dry' : 'Rainy'})
           </div>
           <div className="flex items-end gap-2.5">
@@ -389,13 +421,13 @@ export default function StationMap({
                       cy={r + 2}
                       r={r}
                       fill={markerLegendColor}
-                      fillOpacity={0.72}
+                      fillOpacity={0.78}
                       stroke="#0f172a"
                       strokeOpacity={0.35}
-                      strokeWidth={1.2}
+                      strokeWidth={1.1}
                     />
                   </svg>
-                  <span>{val.toLocaleString()}</span>
+                  <span className="tabular-nums">{val.toLocaleString()}</span>
                 </div>
               );
             })}
@@ -403,16 +435,16 @@ export default function StationMap({
 
           {selectedStation && visibleFlows.length > 0 && (
             <div className="mt-2 flex flex-col gap-1 border-t border-slate-200 pt-1.5">
-              <div className="font-bold text-slate-900">Destination Flow Width</div>
-              <div className="flex items-center gap-1.5">
-                <svg width={32} height={10}>
-                  <line x1={2} y1={5} x2={30} y2={5} stroke="#4f46e5" strokeWidth={2} strokeLinecap="round" />
+              <div className="font-semibold text-slate-900">Destination flow</div>
+              <div className="flex items-center gap-1.5 tabular-nums">
+                <svg width={30} height={10}>
+                  <line x1={2} y1={5} x2={28} y2={5} stroke="#4f46e5" strokeWidth={2} strokeLinecap="round" />
                 </svg>
                 <span>1 trip</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <svg width={32} height={12}>
-                  <line x1={2} y1={6} x2={30} y2={6} stroke="#4f46e5" strokeWidth={7} strokeLinecap="round" />
+              <div className="flex items-center gap-1.5 tabular-nums">
+                <svg width={30} height={12}>
+                  <line x1={2} y1={6} x2={28} y2={6} stroke="#4f46e5" strokeWidth={7} strokeLinecap="round" />
                 </svg>
                 <span>{maxFlowTrips.toLocaleString()} trips</span>
               </div>

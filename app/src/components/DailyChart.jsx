@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { X } from 'lucide-react';
 
 const MONTH_FORMAT = d3.timeFormat('%b %Y');
 const DAY_FORMAT = d3.timeFormat('%a, %d %b %Y');
@@ -36,6 +35,7 @@ export default function DailyChart({
   }, []);
 
   useEffect(() => {
+    if (!svgRef.current) return;
     const svg = d3.select(svgRef.current);
     svg.selectAll('*').remove();
 
@@ -57,9 +57,8 @@ export default function DailyChart({
 
     const grid = g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
     grid.select('.domain').remove();
-    grid.selectAll('line').attr('stroke', '#e2e8f0').attr('stroke-dasharray', '2,2');
+    grid.selectAll('line').attr('stroke', '#e2e8f0');
 
-    // Shade days with missing data
     g.selectAll('.missing-band')
       .data(dailySeries.filter((d) => !d.active))
       .join('rect')
@@ -98,19 +97,19 @@ export default function DailyChart({
           .tickValues(monthTicks)
           .tickFormat((idx) => MONTH_FORMAT(dailySeries[idx].date))
       );
-    xAxis.selectAll('.domain, line').attr('stroke', '#cbd5e1');
-    xAxis.selectAll('text').attr('fill', '#64748b').attr('font-size', 10);
+    xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
+    xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
     const yAxis = g.append('g').call(d3.axisLeft(y).ticks(4));
     yAxis.selectAll('.domain, line').remove();
-    yAxis.selectAll('text').attr('fill', '#64748b').attr('font-size', 10);
+    yAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
     g.append('text')
       .attr('transform', 'rotate(-90)')
       .attr('x', -innerH / 2)
       .attr('y', -32)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#64748b')
+      .attr('fill', '#475569')
       .attr('font-size', 9.5)
       .attr('font-weight', 600)
       .text('Trips / day');
@@ -125,7 +124,6 @@ export default function DailyChart({
       .style('pointer-events', 'none')
       .style('display', 'none');
 
-    // Drag brush for date filtering
     const brush = d3
       .brushX()
       .extent([
@@ -172,65 +170,68 @@ export default function DailyChart({
 
   return (
     <section
-      className="flex shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+      className="flex shrink-0 flex-col overflow-hidden border-t border-slate-300 bg-white"
       aria-label="Daily departures timeline"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/50 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-bold text-slate-900">Daily Departures Timeline</h2>
-          <p className="truncate text-[11px] text-slate-500">
-            {selectedStation ? `${selectedStation.name} · ` : 'All stations · '}
-            Drag to filter by date ({dailySeries[startDateIdx]?.dateStr} to{' '}
-            {dailySeries[endDateIdx]?.dateStr})
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h2 className="text-[12.5px] font-semibold text-slate-900">
+              Daily Departures Timeline
+            </h2>
+            <p className="truncate text-[11px] tabular-nums text-slate-500">
+              {selectedStation ? `${selectedStation.name} · ` : 'All stations · '}
+              Drag to filter date range ({dailySeries[startDateIdx]?.dateStr} to{' '}
+              {dailySeries[endDateIdx]?.dateStr})
+            </p>
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5 text-[11px] text-slate-600">
+        <div className="flex shrink-0 items-center gap-3 text-[11px] text-slate-700">
           {rainfall === 'all' ? (
             <>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="h-2.5 w-2.5 rounded-sm bg-teal-600" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 bg-teal-600" />
                 Dry day
               </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="h-2.5 w-2.5 rounded-sm bg-blue-500" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 bg-blue-500" />
                 Day w/ rain
               </span>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5">
               <span
-                className={`h-2.5 w-2.5 rounded-sm ${
+                className={`h-2.5 w-2.5 ${
                   rainfall === 'dry' ? 'bg-amber-600' : 'bg-blue-600'
                 }`}
               />
               {rainfall === 'dry' ? 'Dry hours' : 'Rainy hours'}
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="h-2.5 w-2.5 rounded-sm bg-slate-200" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 bg-slate-200" />
             No data ({missingDays}d)
           </span>
 
           {isBrushed && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              className="cursor-pointer rounded-[3px] border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
               onClick={() => onBrushRange(0, totalDays - 1)}
             >
-              <X size={12} />
-              Clear brush
+              Clear range
             </button>
           )}
         </div>
       </div>
 
-      <div className="relative h-[120px] w-full px-2.5 py-1" ref={containerRef}>
+      <div className="relative h-[122px] w-full px-2.5 py-1" ref={containerRef}>
         <svg ref={svgRef} className="block h-full w-full" />
 
         {hover && (
           <div
-            className="pointer-events-none absolute top-1.5 z-30 whitespace-nowrap rounded-lg bg-slate-900/95 px-2.5 py-2 text-[11px] leading-snug text-slate-50 shadow-lg"
+            className="pointer-events-none absolute top-1.5 z-30 whitespace-nowrap rounded-[3px] border border-slate-400 bg-white px-2.5 py-1.5 text-[11px] leading-snug text-slate-900 shadow-sm"
             style={{
               left:
                 hover.x > hover.containerW * 0.72
@@ -238,24 +239,26 @@ export default function DailyChart({
                   : hover.x + 12,
             }}
           >
-            <div className="mb-0.5 font-bold text-white">{DAY_FORMAT(hover.day.date)}</div>
+            <div className="mb-1 border-b border-slate-200 pb-0.5 font-semibold text-slate-900">
+              {DAY_FORMAT(hover.day.date)}
+            </div>
             {!hover.day.active ? (
-              <div className="text-slate-300">No trip data recorded on this date</div>
+              <div className="text-slate-500">No trip data recorded</div>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-300">Departures:</span>
-                  <strong>{hover.day.trips.toLocaleString()}</strong>
+                  <span className="text-slate-600">Departures:</span>
+                  <strong className="tabular-nums">{hover.day.trips.toLocaleString()}</strong>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-300">Mean temp:</span>
-                  <span>
+                  <span className="text-slate-600">Mean temp:</span>
+                  <span className="tabular-nums">
                     {hover.day.meanTemp !== null ? `${hover.day.meanTemp.toFixed(1)}°C` : '—'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-blue-300">Precipitation:</span>
-                  <span>
+                  <span className="font-medium text-blue-700">Precipitation:</span>
+                  <span className="tabular-nums">
                     {hover.day.totalPrecip.toFixed(1)} mm ({hover.day.rainyHours}h rain)
                   </span>
                 </div>
