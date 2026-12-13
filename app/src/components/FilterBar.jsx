@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { SEASON_NAMES } from '../utils/aggregations';
 
 function btnClass(active, activeStyle = 'bg-slate-900 text-white') {
@@ -18,6 +18,12 @@ export default function FilterBar({
   const maxBound = Math.ceil(meta.tempBounds[1]);
   const dates = meta.dates;
 
+  const [thresholdText, setThresholdText] = useState(String(filters.precipThreshold));
+
+  useEffect(() => {
+    setThresholdText(String(filters.precipThreshold));
+  }, [filters.precipThreshold]);
+
   const fillLeftPct = ((filters.tempMin - minBound) / (maxBound - minBound)) * 100;
   const fillRightPct = ((filters.tempMax - minBound) / (maxBound - minBound)) * 100;
 
@@ -29,6 +35,26 @@ export default function FilterBar({
   const handleEndDate = (e) => {
     const idx = dates.indexOf(e.target.value);
     if (idx !== -1) onChange({ endDateIdx: Math.max(idx, filters.startDateIdx) });
+  };
+
+  const handleThresholdChange = (e) => {
+    const raw = e.target.value;
+    setThresholdText(raw);
+    const parsed = parseFloat(raw.replace(',', '.'));
+    if (!Number.isNaN(parsed) && parsed >= 0.1 && parsed <= 15) {
+      onChange({ precipThreshold: Math.round(parsed * 10) / 10 });
+    }
+  };
+
+  const handleThresholdBlur = () => {
+    const parsed = parseFloat(thresholdText.replace(',', '.'));
+    const clamped = Number.isNaN(parsed)
+      ? meta.rainThresholdMm
+      : Math.max(0.1, Math.min(15, Math.round(parsed * 10) / 10));
+    setThresholdText(String(clamped));
+    if (clamped !== filters.precipThreshold) {
+      onChange({ precipThreshold: clamped });
+    }
   };
 
   const tempPresets = [
@@ -43,43 +69,62 @@ export default function FilterBar({
       className="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-slate-300 bg-white px-4 py-1.5"
       aria-label="Dashboard filters"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <span
           className="text-[11px] font-medium text-slate-600"
-          title="Applies to map and daily timeline; hourly chart always shows both"
+          title="Precipitation (rain + snow). Dry/Wet filters the map and timeline; the hourly chart always compares both."
         >
-          Rain
+          Precipitation
         </span>
         <div
           className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
           role="group"
-          aria-label="Rainfall condition"
+          aria-label="Precipitation condition"
         >
           <button
             type="button"
-            className={btnClass(filters.rainfall === 'all')}
-            onClick={() => onChange({ rainfall: 'all' })}
+            className={btnClass(filters.precipMode === 'all')}
+            onClick={() => onChange({ precipMode: 'all' })}
           >
             All
           </button>
           <button
             type="button"
-            className={btnClass(filters.rainfall === 'dry', 'bg-amber-600 text-white')}
-            onClick={() => onChange({ rainfall: 'dry' })}
+            className={btnClass(filters.precipMode === 'dry', 'bg-amber-600 text-white')}
+            onClick={() => onChange({ precipMode: 'dry' })}
           >
             Dry
           </button>
           <button
             type="button"
-            className={btnClass(filters.rainfall === 'rainy', 'bg-blue-600 text-white')}
-            onClick={() => onChange({ rainfall: 'rainy' })}
+            className={btnClass(filters.precipMode === 'wet', 'bg-blue-600 text-white')}
+            onClick={() => onChange({ precipMode: 'wet' })}
           >
-            Rainy
+            Wet
           </button>
         </div>
+
+        <label
+          className="inline-flex items-center gap-1 text-[11px] text-slate-500"
+          title="Minimum hourly precipitation (mm/h) counted as a wet hour"
+        >
+          <span>&ge;</span>
+          <input
+            type="number"
+            aria-label="Wet hour precipitation threshold (mm/h)"
+            className="h-[26px] w-[46px] rounded-[3px] border border-slate-300 bg-white px-1.5 text-[11px] tabular-nums text-slate-900"
+            min={0.1}
+            max={15}
+            step={0.1}
+            value={thresholdText}
+            onChange={handleThresholdChange}
+            onBlur={handleThresholdBlur}
+          />
+          <span>mm/h</span>
+        </label>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <span className="text-[11px] font-medium text-slate-600">Days</span>
         <div
           className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
@@ -103,7 +148,7 @@ export default function FilterBar({
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <span className="text-[11px] font-medium text-slate-600">Season</span>
         <div
           className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
@@ -123,7 +168,7 @@ export default function FilterBar({
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <span className="text-[11px] font-medium text-slate-600">
           Temp{' '}
           <span className="inline-block min-w-[82px] font-semibold tabular-nums text-slate-900">

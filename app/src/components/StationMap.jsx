@@ -6,9 +6,9 @@ import { buildCurvedArc, escapeHtml } from '../utils/mapGeometry';
 const LJUBLJANA_CENTER = [46.063, 14.516];
 const LJUBLJANA_ZOOM = 12.25;
 
-function getStationColors(rainfall) {
-  if (rainfall === 'dry') return { fill: '#d97706', stroke: '#92400e' };
-  if (rainfall === 'rainy') return { fill: '#2563eb', stroke: '#1e40af' };
+function getStationColors(precipMode) {
+  if (precipMode === 'dry') return { fill: '#d97706', stroke: '#92400e' };
+  if (precipMode === 'wet') return { fill: '#2563eb', stroke: '#1e40af' };
   return { fill: '#0d9488', stroke: '#0f766e' };
 }
 
@@ -74,12 +74,12 @@ function drawStationMarkers({
   maxDepartures,
   selectedStationIdx,
   destTripLookup,
-  rainfall,
+  precipMode,
   onSelectStation,
   onHoverDest,
 }) {
   const radiusScale = d3.scaleSqrt().domain([0, maxDepartures]).range([4.5, 19]);
-  const { fill: baseFill, stroke: baseStroke } = getStationColors(rainfall);
+  const { fill: baseFill, stroke: baseStroke } = getStationColors(precipMode);
   const destMarkers = [];
 
   const orderedStations = [...stationStats].sort((a, b) => b.departures - a.departures);
@@ -124,10 +124,10 @@ function drawStationMarkers({
       ...baseStyle,
     });
 
-    const rainDeltaStr =
-      st.rainChangePct !== null
-        ? `${st.rainChangePct >= 0 ? '+' : ''}${st.rainChangePct.toFixed(0)}% in rain`
-        : 'n/a in rain';
+    const wetDeltaStr =
+      st.wetChangePct !== null
+        ? `${st.wetChangePct >= 0 ? '+' : ''}${st.wetChangePct.toFixed(0)}% in wet hrs`
+        : 'n/a in wet hrs';
     const destLine = isDest
       ? `<br/><span style="color:#4f46e5">Trips from selected: <strong>${destTripLookup.get(
           st.idx
@@ -137,7 +137,7 @@ function drawStationMarkers({
     marker.bindTooltip(
       `<div><strong>#${st.rank} ${escapeHtml(st.name)}</strong><br/>` +
         `Departures: <strong>${st.departures.toLocaleString()}</strong> (${st.sharePct.toFixed(1)}%)<br/>` +
-        `Arrivals: ${st.arrivals.toLocaleString()} &middot; ${rainDeltaStr}${destLine}</div>`,
+        `Arrivals: ${st.arrivals.toLocaleString()} &middot; ${wetDeltaStr}${destLine}</div>`,
       { direction: 'top', offset: [0, -6], className: 'bike-tooltip' }
     );
 
@@ -164,7 +164,8 @@ export default function StationMap({
   selectedDestIdx,
   selectedFlows,
   hoveredDestIdx,
-  rainfall,
+  precipMode,
+  precipThreshold,
   onSelectStation,
   onSelectDest,
   onHoverDest,
@@ -268,7 +269,7 @@ export default function StationMap({
       maxDepartures,
       selectedStationIdx,
       destTripLookup,
-      rainfall,
+      precipMode,
       onSelectStation,
       onHoverDest,
     });
@@ -278,7 +279,7 @@ export default function StationMap({
     visibleFlows,
     maxDepartures,
     maxFlowTrips,
-    rainfall,
+    precipMode,
     onSelectStation,
     onSelectDest,
     onHoverDest,
@@ -343,7 +344,7 @@ export default function StationMap({
     [maxDepartures]
   );
 
-  const markerLegendColor = getStationColors(rainfall).fill;
+  const markerLegendColor = getStationColors(precipMode).fill;
 
   return (
     <section
@@ -427,7 +428,13 @@ export default function StationMap({
 
         <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-[3px] border border-slate-300 bg-white/95 px-2.5 py-2 text-[10.5px] text-slate-600">
           <div className="mb-1.5 font-semibold text-slate-900">
-            Departures ({rainfall === 'all' ? 'All hours' : rainfall === 'dry' ? 'Dry' : 'Rainy'})
+            Departures (
+            {precipMode === 'all'
+              ? 'All hours'
+              : precipMode === 'dry'
+                ? 'Dry'
+                : `Wet ≥ ${precipThreshold} mm/h`}
+            )
           </div>
           <div className="flex items-end gap-2.5">
             {legendVals.map((val) => {

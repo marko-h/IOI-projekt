@@ -1,8 +1,14 @@
 import React from 'react';
 import { formatRate, formatSignedPct } from '../utils/aggregations';
 
-export default function SummaryStats({ stats, meta, selectedStation, selectedRoute }) {
-  const pct = stats.overallRainChangePct;
+export default function SummaryStats({
+  stats,
+  meta,
+  precipThreshold,
+  selectedStation,
+  selectedRoute,
+}) {
+  const pct = stats.overallWetChangePct;
   const pctText = formatSignedPct(pct);
 
   return (
@@ -13,7 +19,7 @@ export default function SummaryStats({ stats, meta, selectedStation, selectedRou
             Ljubljana Bike-Sharing &amp; Weather
           </h1>
           <span className="text-[11.5px] text-slate-500 tabular-nums">
-            {meta.dateRange[0]} to {meta.dateRange[1]} &middot; {meta.stationCount} stations &middot; rain &ge; {meta.rainThresholdMm} mm
+            {meta.dateRange[0]} to {meta.dateRange[1]} &middot; {meta.stationCount} stations &middot; wet &ge; {precipThreshold} mm/h
           </span>
         </div>
       </div>
@@ -44,9 +50,9 @@ export default function SummaryStats({ stats, meta, selectedStation, selectedRou
         </div>
 
         <div className="px-3.5">
-          <dt className="text-[10.5px] font-medium text-slate-500">Rainy avg/hr</dt>
+          <dt className="text-[10.5px] font-medium text-slate-500">Wet avg/hr</dt>
           <dd className="flex items-baseline gap-1.5 text-[14px] font-bold tabular-nums text-blue-600">
-            <span>{formatRate(stats.rainyAvgHr)}</span>
+            <span>{formatRate(stats.wetAvgHr)}</span>
             {pctText && (
               <span
                 className={`text-[11.5px] font-semibold ${

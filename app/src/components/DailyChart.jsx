@@ -8,7 +8,8 @@ export default function DailyChart({
   dailySeries,
   startDateIdx,
   endDateIdx,
-  rainfall,
+  precipMode,
+  precipThreshold,
   selectedStation,
   selectedRoute,
   onBrushRange,
@@ -70,9 +71,9 @@ export default function DailyChart({
       .attr('fill', '#e2e8f0');
 
     const getBarFill = (d) => {
-      if (rainfall === 'dry') return '#d97706';
-      if (rainfall === 'rainy') return '#2563eb';
-      return d.rainyHours > 0 ? '#3b82f6' : '#0d9488';
+      if (precipMode === 'dry') return '#d97706';
+      if (precipMode === 'wet') return '#2563eb';
+      return d.wetHours > 0 ? '#3b82f6' : '#0d9488';
     };
 
     g.selectAll('.day-bar')
@@ -167,7 +168,7 @@ export default function DailyChart({
         hoverRule.style('display', 'none');
         setHover(null);
       });
-  }, [dailySeries, startDateIdx, endDateIdx, isBrushed, rainfall, size, totalDays, onBrushRange]);
+  }, [dailySeries, startDateIdx, endDateIdx, isBrushed, precipMode, size, totalDays, onBrushRange]);
 
   return (
     <section
@@ -193,7 +194,7 @@ export default function DailyChart({
         </div>
 
         <div className="flex shrink-0 items-center gap-3 text-[11px] text-slate-700">
-          {rainfall === 'all' ? (
+          {precipMode === 'all' ? (
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 bg-teal-600" />
@@ -201,17 +202,17 @@ export default function DailyChart({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 bg-blue-500" />
-                Day w/ rain
+                Day w/ precip
               </span>
             </>
           ) : (
             <span className="inline-flex items-center gap-1.5">
               <span
                 className={`h-2.5 w-2.5 ${
-                  rainfall === 'dry' ? 'bg-amber-600' : 'bg-blue-600'
+                  precipMode === 'dry' ? 'bg-amber-600' : 'bg-blue-600'
                 }`}
               />
-              {rainfall === 'dry' ? 'Dry hours' : 'Rainy hours'}
+              {precipMode === 'dry' ? 'Dry hours' : `Wet hours (≥ ${precipThreshold} mm/h)`}
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
@@ -264,7 +265,7 @@ export default function DailyChart({
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-medium text-blue-700">Precipitation:</span>
                   <span className="tabular-nums">
-                    {hover.day.totalPrecip.toFixed(1)} mm ({hover.day.rainyHours}h rain)
+                    {hover.day.totalPrecip.toFixed(1)} mm ({hover.day.wetHours}h &ge; {precipThreshold} mm)
                   </span>
                 </div>
               </>

@@ -104,6 +104,7 @@ export default function App() {
         <SummaryStats
           stats={agg.kpis}
           meta={data.meta}
+          precipThreshold={filters.precipThreshold}
           selectedStation={selectedStation}
           selectedRoute={agg.selectedRoute}
         />
@@ -123,7 +124,8 @@ export default function App() {
             selectedDestIdx={filters.selectedDestIdx}
             selectedFlows={agg.selectedFlows}
             hoveredDestIdx={hoveredDestIdx}
-            rainfall={filters.rainfall}
+            precipMode={filters.precipMode}
+            precipThreshold={filters.precipThreshold}
             onSelectStation={handleSelectStation}
             onSelectDest={handleSelectDest}
             onHoverDest={setHoveredDestIdx}
@@ -134,7 +136,8 @@ export default function App() {
               hourlySeries={agg.hourlySeries}
               selectedStation={selectedStation}
               selectedRoute={agg.selectedRoute}
-              rainfall={filters.rainfall}
+              precipMode={filters.precipMode}
+              precipThreshold={filters.precipThreshold}
             />
 
             <StationDetailCard
@@ -156,7 +159,8 @@ export default function App() {
           dailySeries={agg.dailySeries}
           startDateIdx={filters.startDateIdx}
           endDateIdx={filters.endDateIdx}
-          rainfall={filters.rainfall}
+          precipMode={filters.precipMode}
+          precipThreshold={filters.precipThreshold}
           selectedStation={selectedStation}
           selectedRoute={agg.selectedRoute}
           onBrushRange={handleBrushRange}

@@ -28,7 +28,7 @@ export default function StationDetailCard({
               Top Stations
             </h2>
             <p className="truncate text-[11px] text-slate-500">
-              Click a station to view routes &amp; filter charts &middot; % = change in rain
+              Click a station to view routes &amp; filter charts &middot; % = change in wet hours
             </p>
           </div>
         </div>
@@ -42,7 +42,7 @@ export default function StationDetailCard({
             <div className="divide-y divide-slate-100">
               {topStations.map((st, i) => {
                 const widthPct = (st.departures / maxDeps) * 100;
-                const delta = st.rainChangePct;
+                const delta = st.wetChangePct;
                 return (
                   <div
                     key={st.id}
@@ -91,8 +91,8 @@ export default function StationDetailCard({
   }
 
   const maxFlow = Math.max(1, selectedFlows[0]?.trips || 1);
-  const stationDelta = selectedStation.rainChangePct;
-  const routeDelta = selectedRoute?.rainChangePct ?? null;
+  const stationDelta = selectedStation.wetChangePct;
+  const routeDelta = selectedRoute?.wetChangePct ?? null;
 
   return (
     <section
@@ -179,7 +179,7 @@ export default function StationDetailCard({
               </dd>
             </div>
             <div className="px-2">
-              <dt className="text-[10px] text-slate-500">Rain change</dt>
+              <dt className="text-[10px] text-slate-500">Wet change</dt>
               <dd
                 className={`text-[13px] font-bold tabular-nums ${
                   routeDelta === null
@@ -221,11 +221,11 @@ export default function StationDetailCard({
               </dd>
             </div>
             <div className="px-2">
-              <dt className="text-[10px] text-slate-500">Rainy trips</dt>
+              <dt className="text-[10px] text-slate-500">Wet trips</dt>
               <dd className="font-semibold tabular-nums text-blue-700">
-                {selectedRoute.rainyTrips.toLocaleString()}{' '}
+                {selectedRoute.wetTrips.toLocaleString()}{' '}
                 <span className="font-normal text-slate-500">
-                  ({formatRate(selectedRoute.rainyRate)}/hr)
+                  ({formatRate(selectedRoute.wetRate)}/hr)
                 </span>
               </dd>
             </div>
@@ -258,7 +258,7 @@ export default function StationDetailCard({
             </dd>
           </div>
           <div className="px-2">
-            <dt className="text-[10px] text-slate-500">Rain change</dt>
+            <dt className="text-[10px] text-slate-500">Wet change</dt>
             <dd
               className={`text-[13px] font-bold tabular-nums ${
                 stationDelta === null

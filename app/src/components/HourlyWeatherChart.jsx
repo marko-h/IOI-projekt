@@ -6,7 +6,8 @@ export default function HourlyWeatherChart({
   hourlySeries,
   selectedStation,
   selectedRoute,
-  rainfall,
+  precipMode,
+  precipThreshold,
 }) {
   const containerRef = useRef(null);
   const svgRef = useRef(null);
@@ -26,9 +27,9 @@ export default function HourlyWeatherChart({
   }, []);
 
   const hasAnyData = hourlySeries.some(
-    (d) => (d.dryAvg !== null && d.dryAvg > 0) || (d.rainyAvg !== null && d.rainyAvg > 0)
+    (d) => (d.dryAvg !== null && d.dryAvg > 0) || (d.wetAvg !== null && d.wetAvg > 0)
   );
-  const hasAnyRainyHours = hourlySeries.some((d) => d.rainyHours > 0);
+  const hasAnyWetHours = hourlySeries.some((d) => d.wetHours > 0);
 
   useEffect(() => {
     if (!svgRef.current) return;
@@ -47,7 +48,7 @@ export default function HourlyWeatherChart({
       .attr('transform', `translate(${margin.left},${margin.top})`);
 
     const maxY =
-      d3.max(hourlySeries, (d) => Math.max(d.dryAvg || 0, d.rainyAvg || 0)) || 1;
+      d3.max(hourlySeries, (d) => Math.max(d.dryAvg || 0, d.wetAvg || 0)) || 1;
     const y = d3.scaleLinear().domain([0, maxY * 1.14]).nice().range([innerH, 0]);
     const x = d3.scaleLinear().domain([0, 23]).range([0, innerW]);
 
@@ -81,8 +82,8 @@ export default function HourlyWeatherChart({
       .attr('font-weight', 600)
       .text('Avg. trips / hr');
 
-    const dryOpacity = rainfall === 'rainy' ? 0.3 : 1;
-    const rainyOpacity = rainfall === 'dry' ? 0.3 : 1;
+    const dryOpacity = precipMode === 'wet' ? 0.3 : 1;
+    const wetOpacity = precipMode === 'dry' ? 0.3 : 1;
 
     const dryLine = d3
       .line()
@@ -90,11 +91,11 @@ export default function HourlyWeatherChart({
       .x((d) => x(d.hour))
       .y((d) => y(d.dryAvg));
 
-    const rainyLine = d3
+    const wetLine = d3
       .line()
-      .defined((d) => d.rainyAvg !== null)
+      .defined((d) => d.wetAvg !== null)
       .x((d) => x(d.hour))
-      .y((d) => y(d.rainyAvg));
+      .y((d) => y(d.wetAvg));
 
     g.append('path')
       .datum(hourlySeries)
@@ -109,8 +110,8 @@ export default function HourlyWeatherChart({
       .attr('fill', 'none')
       .attr('stroke', '#2563eb')
       .attr('stroke-width', 2.2)
-      .attr('stroke-opacity', rainyOpacity)
-      .attr('d', rainyLine);
+      .attr('stroke-opacity', wetOpacity)
+      .attr('d', wetLine);
 
     g.selectAll('.dot-dry')
       .data(hourlySeries.filter((d) => d.dryAvg !== null))
@@ -121,14 +122,14 @@ export default function HourlyWeatherChart({
       .attr('fill', '#d97706')
       .attr('fill-opacity', dryOpacity);
 
-    g.selectAll('.dot-rainy')
-      .data(hourlySeries.filter((d) => d.rainyAvg !== null))
+    g.selectAll('.dot-wet')
+      .data(hourlySeries.filter((d) => d.wetAvg !== null))
       .join('circle')
       .attr('cx', (d) => x(d.hour))
-      .attr('cy', (d) => y(d.rainyAvg))
+      .attr('cy', (d) => y(d.wetAvg))
       .attr('r', 2.4)
       .attr('fill', '#2563eb')
-      .attr('fill-opacity', rainyOpacity);
+      .attr('fill-opacity', wetOpacity);
 
     const hoverLine = g
       .append('line')
@@ -147,7 +148,7 @@ export default function HourlyWeatherChart({
       .attr('stroke-width', 1.6)
       .style('display', 'none');
 
-    const hoverRainyDot = g
+    const hoverWetDot = g
       .append('circle')
       .attr('r', 4.2)
       .attr('fill', '#2563eb')
@@ -177,13 +178,13 @@ export default function HourlyWeatherChart({
           hoverDryDot.style('display', 'none');
         }
 
-        if (item.rainyAvg !== null) {
-          hoverRainyDot
+        if (item.wetAvg !== null) {
+          hoverWetDot
             .attr('cx', px)
-            .attr('cy', y(item.rainyAvg))
+            .attr('cy', y(item.wetAvg))
             .style('display', null);
         } else {
-          hoverRainyDot.style('display', 'none');
+          hoverWetDot.style('display', 'none');
         }
 
         setHover({
@@ -195,20 +196,20 @@ export default function HourlyWeatherChart({
       .on('mouseleave', () => {
         hoverLine.style('display', 'none');
         hoverDryDot.style('display', 'none');
-        hoverRainyDot.style('display', 'none');
+        hoverWetDot.style('display', 'none');
         setHover(null);
       });
-  }, [hourlySeries, size, rainfall]);
+  }, [hourlySeries, size, precipMode]);
 
   return (
     <section
       className="flex min-h-[185px] flex-[1.05] flex-col overflow-hidden bg-white"
-      aria-label="Hourly rainy vs dry chart"
+      aria-label="Hourly dry vs wet chart"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
         <div className="min-w-0">
           <h2 className="text-[12.5px] font-semibold text-slate-900">
-            Hourly Pattern: Dry vs. Rainy
+            Hourly Pattern: Dry vs. Wet
           </h2>
           <p className="truncate text-[11px] text-slate-500">
             {selectedRoute
@@ -216,24 +217,24 @@ export default function HourlyWeatherChart({
               : selectedStation
                 ? `Departures from ${selectedStation.name}`
                 : 'Average departures per hour (all stations)'}
-            {!hasAnyRainyHours ? ' · No rainy hours in current filter' : ''}
+            {!hasAnyWetHours ? ` · No hours ≥ ${precipThreshold} mm/h in filter` : ''}
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-3 text-[11px] text-slate-700">
           <span
             className="inline-flex items-center gap-1.5 font-medium"
-            style={{ opacity: rainfall === 'rainy' ? 0.4 : 1 }}
+            style={{ opacity: precipMode === 'wet' ? 0.4 : 1 }}
           >
             <span className="h-[2.5px] w-3 bg-amber-600" />
             Dry
           </span>
           <span
             className="inline-flex items-center gap-1.5 font-medium"
-            style={{ opacity: rainfall === 'dry' ? 0.4 : 1 }}
+            style={{ opacity: precipMode === 'dry' ? 0.4 : 1 }}
           >
             <span className="h-[2.5px] w-3 bg-blue-600" />
-            Rainy
+            Wet (&ge; {precipThreshold} mm)
           </span>
         </div>
       </div>
@@ -269,10 +270,10 @@ export default function HourlyWeatherChart({
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="font-medium text-blue-700">Rainy:</span>
+              <span className="font-medium text-blue-700">Wet:</span>
               <span className="tabular-nums">
-                <strong>{formatRate(hover.item.rainyAvg)}</strong>/hr{' '}
-                <span className="text-slate-500">({hover.item.rainyHours}h)</span>
+                <strong>{formatRate(hover.item.wetAvg)}</strong>/hr{' '}
+                <span className="text-slate-500">({hover.item.wetHours}h)</span>
               </span>
             </div>
             {hover.item.changePct !== null && (

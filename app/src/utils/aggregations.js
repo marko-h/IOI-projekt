@@ -20,7 +20,8 @@ export function createDefaultFilters(meta) {
     tempMax: Math.ceil(meta.tempBounds[1]),
     dayType: 'all',
     season: 'all',
-    rainfall: 'all',
+    precipMode: 'all',
+    precipThreshold: meta.rainThresholdMm,
     selectedStationIdx: null,
     selectedDestIdx: null,
   };
@@ -34,7 +35,8 @@ export function isDefaultFilters(filters, meta) {
     filters.tempMax === Math.ceil(meta.tempBounds[1]) &&
     filters.dayType === 'all' &&
     filters.season === 'all' &&
-    filters.rainfall === 'all' &&
+    filters.precipMode === 'all' &&
+    filters.precipThreshold === meta.rainThresholdMm &&
     filters.selectedStationIdx === null &&
     filters.selectedDestIdx === null
   );
@@ -49,26 +51,28 @@ function matchesWeatherAndCalendar(hour, filters) {
   return true;
 }
 
-function matchesRainfall(hour, rainfall) {
-  if (rainfall === 'dry') return !hour.isRainy;
-  if (rainfall === 'rainy') return hour.isRainy;
+function matchesPrecipMode(isWet, precipMode) {
+  if (precipMode === 'dry') return !isWet;
+  if (precipMode === 'wet') return isWet;
   return true;
 }
 
-function calcPercentChange(dryRate, rainyRate) {
-  if (dryRate === null || dryRate <= 0 || rainyRate === null) return null;
-  return ((rainyRate - dryRate) / dryRate) * 100;
+function calcPercentChange(dryRate, wetRate) {
+  if (dryRate === null || dryRate <= 0 || wetRate === null) return null;
+  return ((wetRate - dryRate) / dryRate) * 100;
 }
 
 // Build hour filter flags once:
-// - timelineHourFlags: non-date filters + rainfall (full timeline)
-// - crossHourFlags:    date + weather + calendar, ignoring rainfall (dry vs. rainy chart)
-// - mapHourFlags:      all filters including rainfall (map and totals)
+// - timelineHourFlags: non-date filters + precipitation mode (full timeline)
+// - crossHourFlags:    date + weather + calendar, ignoring precipMode (dry vs. wet chart)
+// - mapHourFlags:      all filters including precipitation mode (map and totals)
 function classifyHours(hours, dates, filters) {
   const numHours = hours.length;
+  const threshold = filters.precipThreshold;
   const timelineHourFlags = new Array(numHours).fill(false);
   const crossHourFlags = new Array(numHours).fill(false);
   const mapHourFlags = new Array(numHours).fill(false);
+  const wetHourFlags = new Array(numHours).fill(false);
 
   const dailyMeta = dates.map((dateStr, dateIdx) => ({
     dateIdx,
@@ -80,46 +84,48 @@ function classifyHours(hours, dates, filters) {
     tempSum: 0,
     hourCount: 0,
     totalPrecip: 0,
-    rainyHours: 0,
+    wetHours: 0,
   }));
 
   const dryHoursByHour = new Array(24).fill(0);
-  const rainyHoursByHour = new Array(24).fill(0);
+  const wetHoursByHour = new Array(24).fill(0);
 
   let totalCrossDryHours = 0;
-  let totalCrossRainyHours = 0;
+  let totalCrossWetHours = 0;
   let mapHourCount = 0;
   let mapTempSum = 0;
   const activeMapDays = new Set();
 
   for (let i = 0; i < numHours; i++) {
     const h = hours[i];
-    const day = dailyMeta[h.dateIdx];
+    const isWet = h.precip >= threshold;
+    wetHourFlags[i] = isWet;
 
+    const day = dailyMeta[h.dateIdx];
     if (h.active) day.active = true;
     day.tempSum += h.temp;
     day.hourCount += 1;
     day.totalPrecip += h.precip;
-    if (h.isRainy) day.rainyHours += 1;
+    if (isWet) day.wetHours += 1;
 
     if (!matchesWeatherAndCalendar(h, filters)) continue;
 
-    const passesRain = matchesRainfall(h, filters.rainfall);
-    if (passesRain) {
+    const passesPrecip = matchesPrecipMode(isWet, filters.precipMode);
+    if (passesPrecip) {
       timelineHourFlags[i] = true;
     }
 
     if (day.inRange) {
       crossHourFlags[i] = true;
-      if (h.isRainy) {
-        rainyHoursByHour[h.hour] += 1;
-        totalCrossRainyHours += 1;
+      if (isWet) {
+        wetHoursByHour[h.hour] += 1;
+        totalCrossWetHours += 1;
       } else {
         dryHoursByHour[h.hour] += 1;
         totalCrossDryHours += 1;
       }
 
-      if (passesRain) {
+      if (passesPrecip) {
         mapHourFlags[i] = true;
         mapHourCount += 1;
         mapTempSum += h.temp;
@@ -132,11 +138,12 @@ function classifyHours(hours, dates, filters) {
     timelineHourFlags,
     crossHourFlags,
     mapHourFlags,
+    wetHourFlags,
     dailyMeta,
     dryHoursByHour,
-    rainyHoursByHour,
+    wetHoursByHour,
     totalCrossDryHours,
-    totalCrossRainyHours,
+    totalCrossWetHours,
     activeDaysCount: activeMapDays.size,
     meanTemp: mapHourCount > 0 ? mapTempSum / mapHourCount : null,
   };
@@ -152,24 +159,25 @@ export function computeDashboardAggregations(data, filters) {
     timelineHourFlags,
     crossHourFlags,
     mapHourFlags,
+    wetHourFlags,
     dailyMeta,
     dryHoursByHour,
-    rainyHoursByHour,
+    wetHoursByHour,
     totalCrossDryHours,
-    totalCrossRainyHours,
+    totalCrossWetHours,
   } = hourState;
 
   const stationAcc = stations.map(() => ({
     departures: 0,
     arrivals: 0,
     dryTrips: 0,
-    rainyTrips: 0,
+    wetTrips: 0,
     durationSum: 0,
     distanceSum: 0,
   }));
 
   const dryTripsByHour = new Array(24).fill(0);
-  const rainyTripsByHour = new Array(24).fill(0);
+  const wetTripsByHour = new Array(24).fill(0);
 
   const destFlows = new Map();
   const destWeather = new Map();
@@ -179,7 +187,7 @@ export function computeDashboardAggregations(data, filters) {
   let totalMapTrips = 0;
   let totalMapStationStartTrips = 0;
   let totalCrossDryTrips = 0;
-  let totalCrossRainyTrips = 0;
+  let totalCrossWetTrips = 0;
 
   for (const trip of trips) {
     const hIdx = trip.hourIdx;
@@ -196,23 +204,24 @@ export function computeDashboardAggregations(data, filters) {
 
     if (crossHourFlags[hIdx]) {
       const h = hours[hIdx];
+      const isWet = wetHourFlags[hIdx];
 
       if (startIdx !== null) {
-        if (h.isRainy) stationAcc[startIdx].rainyTrips += 1;
+        if (isWet) stationAcc[startIdx].wetTrips += 1;
         else stationAcc[startIdx].dryTrips += 1;
       }
 
       if (selectedStationIdx !== null && startIdx === selectedStationIdx && endIdx !== null) {
-        const w = destWeather.get(endIdx) || { dryTrips: 0, rainyTrips: 0 };
-        if (h.isRainy) w.rainyTrips += 1;
+        const w = destWeather.get(endIdx) || { dryTrips: 0, wetTrips: 0 };
+        if (isWet) w.wetTrips += 1;
         else w.dryTrips += 1;
         destWeather.set(endIdx, w);
       }
 
       if (matchesScope) {
-        if (h.isRainy) {
-          rainyTripsByHour[h.hour] += 1;
-          totalCrossRainyTrips += 1;
+        if (isWet) {
+          wetTripsByHour[h.hour] += 1;
+          totalCrossWetTrips += 1;
         } else {
           dryTripsByHour[h.hour] += 1;
           totalCrossDryTrips += 1;
@@ -260,7 +269,7 @@ export function computeDashboardAggregations(data, filters) {
   const stationStats = stations.map((st, idx) => {
     const acc = stationAcc[idx];
     const dryRate = totalCrossDryHours > 0 ? acc.dryTrips / totalCrossDryHours : null;
-    const rainyRate = totalCrossRainyHours > 0 ? acc.rainyTrips / totalCrossRainyHours : null;
+    const wetRate = totalCrossWetHours > 0 ? acc.wetTrips / totalCrossWetHours : null;
 
     return {
       ...st,
@@ -270,7 +279,7 @@ export function computeDashboardAggregations(data, filters) {
       sharePct: totalMapStationStartTrips > 0 ? (acc.departures / totalMapStationStartTrips) * 100 : 0,
       avgDurationMin: acc.departures > 0 ? acc.durationSum / acc.departures / 60 : 0,
       avgDistanceKm: acc.departures > 0 ? acc.distanceSum / acc.departures / 1000 : 0,
-      rainChangePct: calcPercentChange(dryRate, rainyRate),
+      wetChangePct: calcPercentChange(dryRate, wetRate),
     };
   });
 
@@ -284,9 +293,9 @@ export function computeDashboardAggregations(data, filters) {
 
   const selectedFlows = Array.from(destFlows.entries())
     .map(([destIdx, acc]) => {
-      const w = destWeather.get(destIdx) || { dryTrips: 0, rainyTrips: 0 };
+      const w = destWeather.get(destIdx) || { dryTrips: 0, wetTrips: 0 };
       const dryRate = totalCrossDryHours > 0 ? w.dryTrips / totalCrossDryHours : null;
-      const rainyRate = totalCrossRainyHours > 0 ? w.rainyTrips / totalCrossRainyHours : null;
+      const wetRate = totalCrossWetHours > 0 ? w.wetTrips / totalCrossWetHours : null;
       return {
         destIdx,
         origin: stations[selectedStationIdx],
@@ -296,10 +305,10 @@ export function computeDashboardAggregations(data, filters) {
         avgDurationMin: acc.durationSum / acc.trips / 60,
         avgDistanceKm: acc.distanceSum / acc.trips / 1000,
         dryTrips: w.dryTrips,
-        rainyTrips: w.rainyTrips,
+        wetTrips: w.wetTrips,
         dryRate,
-        rainyRate,
-        rainChangePct: calcPercentChange(dryRate, rainyRate),
+        wetRate,
+        wetChangePct: calcPercentChange(dryRate, wetRate),
       };
     })
     .sort((a, b) => b.trips - a.trips);
@@ -310,9 +319,9 @@ export function computeDashboardAggregations(data, filters) {
     if (found) {
       selectedRoute = { ...found, reverseTrips: reverseRouteTrips };
     } else {
-      const w = destWeather.get(selectedDestIdx) || { dryTrips: 0, rainyTrips: 0 };
+      const w = destWeather.get(selectedDestIdx) || { dryTrips: 0, wetTrips: 0 };
       const dryRate = totalCrossDryHours > 0 ? w.dryTrips / totalCrossDryHours : null;
-      const rainyRate = totalCrossRainyHours > 0 ? w.rainyTrips / totalCrossRainyHours : null;
+      const wetRate = totalCrossWetHours > 0 ? w.wetTrips / totalCrossWetHours : null;
       selectedRoute = {
         destIdx: selectedDestIdx,
         origin: stations[selectedStationIdx],
@@ -322,10 +331,10 @@ export function computeDashboardAggregations(data, filters) {
         avgDurationMin: 0,
         avgDistanceKm: 0,
         dryTrips: w.dryTrips,
-        rainyTrips: w.rainyTrips,
+        wetTrips: w.wetTrips,
         dryRate,
-        rainyRate,
-        rainChangePct: calcPercentChange(dryRate, rainyRate),
+        wetRate,
+        wetChangePct: calcPercentChange(dryRate, wetRate),
         reverseTrips: reverseRouteTrips,
       };
     }
@@ -333,21 +342,21 @@ export function computeDashboardAggregations(data, filters) {
 
   const hourlySeries = Array.from({ length: 24 }, (_, hour) => {
     const dryHours = dryHoursByHour[hour];
-    const rainyHours = rainyHoursByHour[hour];
+    const wetHours = wetHoursByHour[hour];
     const dryTrips = dryTripsByHour[hour];
-    const rainyTrips = rainyTripsByHour[hour];
+    const wetTrips = wetTripsByHour[hour];
     const dryAvg = dryHours > 0 ? dryTrips / dryHours : null;
-    const rainyAvg = rainyHours > 0 ? rainyTrips / rainyHours : null;
+    const wetAvg = wetHours > 0 ? wetTrips / wetHours : null;
 
     return {
       hour,
       dryHours,
-      rainyHours,
+      wetHours,
       dryTrips,
-      rainyTrips,
+      wetTrips,
       dryAvg,
-      rainyAvg,
-      changePct: calcPercentChange(dryAvg, rainyAvg),
+      wetAvg,
+      changePct: calcPercentChange(dryAvg, wetAvg),
     };
   });
 
@@ -357,7 +366,7 @@ export function computeDashboardAggregations(data, filters) {
   }));
 
   const dryAvgHr = totalCrossDryHours > 0 ? totalCrossDryTrips / totalCrossDryHours : null;
-  const rainyAvgHr = totalCrossRainyHours > 0 ? totalCrossRainyTrips / totalCrossRainyHours : null;
+  const wetAvgHr = totalCrossWetHours > 0 ? totalCrossWetTrips / totalCrossWetHours : null;
 
   const displayedTrips = hasRouteSelection
     ? selectedRoute.trips
@@ -378,8 +387,8 @@ export function computeDashboardAggregations(data, filters) {
       activeDaysCount: hourState.activeDaysCount,
       meanTemp: hourState.meanTemp,
       dryAvgHr,
-      rainyAvgHr,
-      overallRainChangePct: calcPercentChange(dryAvgHr, rainyAvgHr),
+      wetAvgHr,
+      overallWetChangePct: calcPercentChange(dryAvgHr, wetAvgHr),
     },
   };
 }
