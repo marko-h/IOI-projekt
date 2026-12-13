@@ -1,8 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as d3 from 'd3';
+import { useEffect, useRef, useState } from 'react';
+import {
+  axisBottom,
+  axisLeft,
+  brushX,
+  max,
+  pointer,
+  scaleLinear,
+  select,
+  timeFormat,
+} from 'd3';
+import { useContainerSize } from '../hooks/useContainerSize';
 
-const MONTH_FORMAT = d3.timeFormat('%b %Y');
-const DAY_FORMAT = d3.timeFormat('%a, %d %b %Y');
+const MONTH_FORMAT = timeFormat('%b %Y');
+const DAY_FORMAT = timeFormat('%a, %d %b %Y');
+const INITIAL_SIZE = { width: 980, height: 145 };
 
 export default function DailyChart({
   dailySeries,
@@ -17,7 +28,7 @@ export default function DailyChart({
   const containerRef = useRef(null);
   const svgRef = useRef(null);
   const suppressBrushRef = useRef(false);
-  const [size, setSize] = useState({ width: 980, height: 145 });
+  const size = useContainerSize(containerRef, INITIAL_SIZE, 60, 40);
   const [hover, setHover] = useState(null);
 
   const totalDays = dailySeries.length;
@@ -25,20 +36,8 @@ export default function DailyChart({
   const isBrushed = startDateIdx > 0 || endDateIdx < totalDays - 1;
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      if (rect && rect.width > 60 && rect.height > 40) {
-        setSize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
-      }
-    });
-    ro.observe(containerRef.current);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
     if (!svgRef.current) return;
-    const svg = d3.select(svgRef.current);
+    const svg = select(svgRef.current);
     svg.selectAll('*').remove();
 
     const { width, height } = size;
@@ -52,12 +51,12 @@ export default function DailyChart({
       .append('g')
       .attr('transform', `translate(${margin.left},${margin.top})`);
 
-    const x = d3.scaleLinear().domain([0, totalDays]).range([0, innerW]);
-    const maxY = Math.max(1, d3.max(dailySeries, (d) => d.trips) || 1);
-    const y = d3.scaleLinear().domain([0, maxY * 1.1]).nice().range([innerH, 0]);
+    const x = scaleLinear().domain([0, totalDays]).range([0, innerW]);
+    const maxY = Math.max(1, max(dailySeries, (d) => d.trips) || 1);
+    const y = scaleLinear().domain([0, maxY * 1.1]).nice().range([innerH, 0]);
     const barW = Math.max(1, innerW / totalDays - 0.55);
 
-    const grid = g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
+    const grid = g.append('g').call(axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
     grid.select('.domain').remove();
     grid.selectAll('line').attr('stroke', '#e2e8f0');
 
@@ -94,15 +93,14 @@ export default function DailyChart({
       .append('g')
       .attr('transform', `translate(0,${innerH})`)
       .call(
-        d3
-          .axisBottom(x)
+        axisBottom(x)
           .tickValues(monthTicks)
           .tickFormat((idx) => MONTH_FORMAT(dailySeries[idx].date))
       );
     xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
     xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
-    const yAxis = g.append('g').call(d3.axisLeft(y).ticks(4));
+    const yAxis = g.append('g').call(axisLeft(y).ticks(4));
     yAxis.selectAll('.domain, line').remove();
     yAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
@@ -126,8 +124,7 @@ export default function DailyChart({
       .style('pointer-events', 'none')
       .style('display', 'none');
 
-    const brush = d3
-      .brushX()
+    const brush = brushX()
       .extent([
         [0, 0],
         [innerW, innerH],
@@ -158,7 +155,7 @@ export default function DailyChart({
 
     brushG
       .on('mousemove', (event) => {
-        const [mx] = d3.pointer(event);
+        const [mx] = pointer(event);
         const idx = Math.max(0, Math.min(totalDays - 1, Math.floor(x.invert(mx))));
         const px = x(idx + 0.5);
         hoverRule.attr('x1', px).attr('x2', px).style('display', null);
@@ -265,7 +262,7 @@ export default function DailyChart({
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-medium text-blue-700">Precipitation:</span>
                   <span className="tabular-nums">
-                    {hover.day.totalPrecip.toFixed(1)} mm ({hover.day.wetHours}h &ge; {precipThreshold} mm)
+                    {hover.day.totalPrecip.toFixed(1)} mm ({hover.day.wetHours}h &ge; {precipThreshold} mm/h)
                   </span>
                 </div>
               </>

@@ -1,4 +1,3 @@
-import React from 'react';
 import { formatRate, formatSignedPct } from '../utils/aggregations';
 
 export default function SummaryStats({

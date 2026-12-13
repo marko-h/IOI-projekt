@@ -34,8 +34,6 @@ def load_stations():
             stations.append({
                 "id": sid,
                 "name": row["name"].strip(),
-                "appNumber": row["app_number"].strip(),
-                "terminalType": row["terminal_type"].strip(),
                 "bikeRacks": int(row["bike_racks"]) if row["bike_racks"].strip() else 0,
                 "lon": round(float(row["lon"]), 6),
                 "lat": round(float(row["lat"]), 6),
@@ -96,7 +94,6 @@ def main():
     active_dates = sorted({t["local_date"] for t in raw_trips})
     active_date_set = set(active_dates)
     all_dates = date_range(active_dates[0], active_dates[-1])
-    missing_dates = [d for d in all_dates if d not in active_date_set]
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
 
     hours = []
@@ -119,7 +116,6 @@ def main():
             "active": local_date in active_date_set,
             "temp": round(w["temp"], 1),
             "precip": precip,
-            "isRainy": precip >= RAIN_THRESHOLD_MM,
             "isWeekend": dt_local.weekday() >= 5,
             "season": get_season(dt_local.month),
         })
@@ -139,12 +135,9 @@ def main():
     active_temps = [h["temp"] for h in hours if h["active"]]
 
     meta = {
-        "totalTrips": len(trips),
         "stationCount": len(stations),
         "dateRange": [all_dates[0], all_dates[-1]],
-        "totalCalendarDays": len(all_dates),
         "activeDays": len(active_dates),
-        "missingDays": missing_dates,
         "rainThresholdMm": RAIN_THRESHOLD_MM,
         "tempBounds": [round(min(active_temps), 1), round(max(active_temps), 1)],
         "dates": all_dates,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBikeData } from './hooks/useBikeData';
 import {
   computeDashboardAggregations,
@@ -120,6 +120,7 @@ export default function App() {
         <main className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-slate-300 lg:grid-cols-[1.4fr_1fr] lg:divide-x lg:divide-y-0">
           <StationMap
             stationStats={agg.stationStats}
+            rankedStations={agg.rankedStations}
             selectedStationIdx={filters.selectedStationIdx}
             selectedDestIdx={filters.selectedDestIdx}
             selectedFlows={agg.selectedFlows}

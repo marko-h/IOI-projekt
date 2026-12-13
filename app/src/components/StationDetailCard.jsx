@@ -1,5 +1,9 @@
-import React from 'react';
 import { formatRate, formatSignedPct } from '../utils/aggregations';
+
+function deltaColorClass(delta) {
+  if (delta === null) return 'text-slate-400';
+  return delta <= 0 ? 'text-red-600' : 'text-emerald-600';
+}
 
 export default function StationDetailCard({
   rankedStations,
@@ -51,7 +55,10 @@ export default function StationDetailCard({
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') onSelectStation(st.idx);
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectStation(st.idx);
+                      }
                     }}
                   >
                     <span className="text-right text-[10.5px] font-medium tabular-nums text-slate-400">
@@ -69,13 +76,9 @@ export default function StationDetailCard({
                     <span className="inline-flex items-baseline gap-2 whitespace-nowrap text-[11.5px] tabular-nums text-slate-900">
                       <span className="font-semibold">{st.departures.toLocaleString()}</span>
                       <span
-                        className={`w-[34px] text-right text-[11px] font-semibold ${
-                          delta === null
-                            ? 'text-slate-400'
-                            : delta <= 0
-                              ? 'text-blue-600'
-                              : 'text-emerald-600'
-                        }`}
+                        className={`w-[34px] text-right text-[11px] font-semibold ${deltaColorClass(
+                          delta
+                        )}`}
                       >
                         {formatSignedPct(delta) ?? '—'}
                       </span>
@@ -180,15 +183,7 @@ export default function StationDetailCard({
             </div>
             <div className="px-2">
               <dt className="text-[10px] text-slate-500">Wet change</dt>
-              <dd
-                className={`text-[13px] font-bold tabular-nums ${
-                  routeDelta === null
-                    ? 'text-slate-400'
-                    : routeDelta <= 0
-                      ? 'text-blue-600'
-                      : 'text-emerald-600'
-                }`}
-              >
+              <dd className={`text-[13px] font-bold tabular-nums ${deltaColorClass(routeDelta)}`}>
                 {formatSignedPct(routeDelta) ?? '—'}
               </dd>
             </div>
@@ -259,15 +254,7 @@ export default function StationDetailCard({
           </div>
           <div className="px-2">
             <dt className="text-[10px] text-slate-500">Wet change</dt>
-            <dd
-              className={`text-[13px] font-bold tabular-nums ${
-                stationDelta === null
-                  ? 'text-slate-400'
-                  : stationDelta <= 0
-                    ? 'text-blue-600'
-                    : 'text-emerald-600'
-              }`}
-            >
+            <dd className={`text-[13px] font-bold tabular-nums ${deltaColorClass(stationDelta)}`}>
               {formatSignedPct(stationDelta) ?? '—'}
             </dd>
           </div>
@@ -313,12 +300,13 @@ export default function StationDetailCard({
                   }`}
                   onMouseEnter={() => onHoverDest(flow.destIdx)}
                   onMouseLeave={() => onHoverDest(null)}
-                  onClick={() => onSelectDest(isSelected ? null : flow.destIdx)}
+                  onClick={() => onSelectDest(flow.destIdx)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
-                      onSelectDest(isSelected ? null : flow.destIdx);
+                      e.preventDefault();
+                      onSelectDest(flow.destIdx);
                     }
                   }}
                   title="Click to inspect route stats"

@@ -1,5 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { SEASON_NAMES } from '../utils/aggregations';
+import { useEffect, useState } from 'react';
+
+const MIN_PRECIP_THRESHOLD = 0.1;
+const MAX_PRECIP_THRESHOLD = 15;
+
+function parsePrecipInput(raw) {
+  const parsed = parseFloat(raw.replace(',', '.'));
+  return Number.isNaN(parsed) ? null : Math.round(parsed * 10) / 10;
+}
 
 function btnClass(active, activeStyle = 'bg-slate-900 text-white') {
   return `whitespace-nowrap px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
@@ -40,17 +47,18 @@ export default function FilterBar({
   const handleThresholdChange = (e) => {
     const raw = e.target.value;
     setThresholdText(raw);
-    const parsed = parseFloat(raw.replace(',', '.'));
-    if (!Number.isNaN(parsed) && parsed >= 0.1 && parsed <= 15) {
-      onChange({ precipThreshold: Math.round(parsed * 10) / 10 });
+    const parsed = parsePrecipInput(raw);
+    if (parsed !== null && parsed >= MIN_PRECIP_THRESHOLD && parsed <= MAX_PRECIP_THRESHOLD) {
+      onChange({ precipThreshold: parsed });
     }
   };
 
   const handleThresholdBlur = () => {
-    const parsed = parseFloat(thresholdText.replace(',', '.'));
-    const clamped = Number.isNaN(parsed)
-      ? meta.rainThresholdMm
-      : Math.max(0.1, Math.min(15, Math.round(parsed * 10) / 10));
+    const parsed = parsePrecipInput(thresholdText);
+    const clamped =
+      parsed === null
+        ? meta.rainThresholdMm
+        : Math.max(MIN_PRECIP_THRESHOLD, Math.min(MAX_PRECIP_THRESHOLD, parsed));
     setThresholdText(String(clamped));
     if (clamped !== filters.precipThreshold) {
       onChange({ precipThreshold: clamped });
@@ -113,8 +121,8 @@ export default function FilterBar({
             type="number"
             aria-label="Wet hour precipitation threshold (mm/h)"
             className="h-[26px] w-[46px] rounded-[3px] border border-slate-300 bg-white px-1.5 text-[11px] tabular-nums text-slate-900"
-            min={0.1}
-            max={15}
+            min={MIN_PRECIP_THRESHOLD}
+            max={MAX_PRECIP_THRESHOLD}
             step={0.1}
             value={thresholdText}
             onChange={handleThresholdChange}
@@ -155,7 +163,7 @@ export default function FilterBar({
           role="group"
           aria-label="Season"
         >
-          {['all', ...SEASON_NAMES].map((val) => (
+          {['all', ...meta.seasons].map((val) => (
             <button
               key={val}
               type="button"

@@ -1,5 +1,3 @@
-export const SEASON_NAMES = ['Spring', 'Summer', 'Autumn', 'Winter'];
-
 export function formatRate(v) {
   if (v === null || Number.isNaN(v)) return '—';
   if (v >= 10) return v.toFixed(1);
@@ -28,18 +26,8 @@ export function createDefaultFilters(meta) {
 }
 
 export function isDefaultFilters(filters, meta) {
-  return (
-    filters.startDateIdx === 0 &&
-    filters.endDateIdx === meta.dates.length - 1 &&
-    filters.tempMin === Math.floor(meta.tempBounds[0]) &&
-    filters.tempMax === Math.ceil(meta.tempBounds[1]) &&
-    filters.dayType === 'all' &&
-    filters.season === 'all' &&
-    filters.precipMode === 'all' &&
-    filters.precipThreshold === meta.rainThresholdMm &&
-    filters.selectedStationIdx === null &&
-    filters.selectedDestIdx === null
-  );
+  const defaults = createDefaultFilters(meta);
+  return Object.keys(defaults).every((key) => filters[key] === defaults[key]);
 }
 
 function matchesWeatherAndCalendar(hour, filters) {
@@ -60,6 +48,38 @@ function matchesPrecipMode(isWet, precipMode) {
 function calcPercentChange(dryRate, wetRate) {
   if (dryRate === null || dryRate <= 0 || wetRate === null) return null;
   return ((wetRate - dryRate) / dryRate) * 100;
+}
+
+function buildFlowStats({
+  destIdx,
+  origin,
+  dest,
+  acc,
+  originDepartures,
+  weather,
+  totalCrossDryHours,
+  totalCrossWetHours,
+}) {
+  const dryTrips = weather?.dryTrips ?? 0;
+  const wetTrips = weather?.wetTrips ?? 0;
+  const dryRate = totalCrossDryHours > 0 ? dryTrips / totalCrossDryHours : null;
+  const wetRate = totalCrossWetHours > 0 ? wetTrips / totalCrossWetHours : null;
+  const trips = acc?.trips ?? 0;
+
+  return {
+    destIdx,
+    origin,
+    dest,
+    trips,
+    sharePct: originDepartures > 0 ? (trips / originDepartures) * 100 : 0,
+    avgDurationMin: trips > 0 ? acc.durationSum / trips / 60 : 0,
+    avgDistanceKm: trips > 0 ? acc.distanceSum / trips / 1000 : 0,
+    dryTrips,
+    wetTrips,
+    dryRate,
+    wetRate,
+    wetChangePct: calcPercentChange(dryRate, wetRate),
+  };
 }
 
 // Build hour filter flags once:
@@ -292,68 +312,48 @@ export function computeDashboardAggregations(data, filters) {
     selectedStationIdx !== null ? stationAcc[selectedStationIdx].departures : 0;
 
   const selectedFlows = Array.from(destFlows.entries())
-    .map(([destIdx, acc]) => {
-      const w = destWeather.get(destIdx) || { dryTrips: 0, wetTrips: 0 };
-      const dryRate = totalCrossDryHours > 0 ? w.dryTrips / totalCrossDryHours : null;
-      const wetRate = totalCrossWetHours > 0 ? w.wetTrips / totalCrossWetHours : null;
-      return {
+    .map(([destIdx, acc]) =>
+      buildFlowStats({
         destIdx,
         origin: stations[selectedStationIdx],
         dest: stations[destIdx],
-        trips: acc.trips,
-        sharePct: originDepartures > 0 ? (acc.trips / originDepartures) * 100 : 0,
-        avgDurationMin: acc.durationSum / acc.trips / 60,
-        avgDistanceKm: acc.distanceSum / acc.trips / 1000,
-        dryTrips: w.dryTrips,
-        wetTrips: w.wetTrips,
-        dryRate,
-        wetRate,
-        wetChangePct: calcPercentChange(dryRate, wetRate),
-      };
-    })
+        acc,
+        originDepartures,
+        weather: destWeather.get(destIdx),
+        totalCrossDryHours,
+        totalCrossWetHours,
+      })
+    )
     .sort((a, b) => b.trips - a.trips);
 
   let selectedRoute = null;
   if (hasRouteSelection) {
     const found = selectedFlows.find((f) => f.destIdx === selectedDestIdx);
-    if (found) {
-      selectedRoute = { ...found, reverseTrips: reverseRouteTrips };
-    } else {
-      const w = destWeather.get(selectedDestIdx) || { dryTrips: 0, wetTrips: 0 };
-      const dryRate = totalCrossDryHours > 0 ? w.dryTrips / totalCrossDryHours : null;
-      const wetRate = totalCrossWetHours > 0 ? w.wetTrips / totalCrossWetHours : null;
-      selectedRoute = {
+    const baseRoute =
+      found ||
+      buildFlowStats({
         destIdx: selectedDestIdx,
         origin: stations[selectedStationIdx],
         dest: stations[selectedDestIdx],
-        trips: 0,
-        sharePct: 0,
-        avgDurationMin: 0,
-        avgDistanceKm: 0,
-        dryTrips: w.dryTrips,
-        wetTrips: w.wetTrips,
-        dryRate,
-        wetRate,
-        wetChangePct: calcPercentChange(dryRate, wetRate),
-        reverseTrips: reverseRouteTrips,
-      };
-    }
+        acc: null,
+        originDepartures,
+        weather: destWeather.get(selectedDestIdx),
+        totalCrossDryHours,
+        totalCrossWetHours,
+      });
+    selectedRoute = { ...baseRoute, reverseTrips: reverseRouteTrips };
   }
 
   const hourlySeries = Array.from({ length: 24 }, (_, hour) => {
     const dryHours = dryHoursByHour[hour];
     const wetHours = wetHoursByHour[hour];
-    const dryTrips = dryTripsByHour[hour];
-    const wetTrips = wetTripsByHour[hour];
-    const dryAvg = dryHours > 0 ? dryTrips / dryHours : null;
-    const wetAvg = wetHours > 0 ? wetTrips / wetHours : null;
+    const dryAvg = dryHours > 0 ? dryTripsByHour[hour] / dryHours : null;
+    const wetAvg = wetHours > 0 ? wetTripsByHour[hour] / wetHours : null;
 
     return {
       hour,
       dryHours,
       wetHours,
-      dryTrips,
-      wetTrips,
       dryAvg,
       wetAvg,
       changePct: calcPercentChange(dryAvg, wetAvg),

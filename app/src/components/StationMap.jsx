@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import * as d3 from 'd3';
+import { max, scaleSqrt } from 'd3';
+import { formatSignedPct } from '../utils/aggregations';
 import { buildCurvedArc, escapeHtml } from '../utils/mapGeometry';
 
 const LJUBLJANA_CENTER = [46.063, 14.516];
 const LJUBLJANA_ZOOM = 12.25;
+const STATION_RADIUS_RANGE = [4.5, 19];
 
 function getStationColors(precipMode) {
   if (precipMode === 'dry') return { fill: '#d97706', stroke: '#92400e' };
@@ -13,7 +15,7 @@ function getStationColors(precipMode) {
 }
 
 function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest, onSelectDest) {
-  const widthScale = d3.scaleSqrt().domain([1, maxFlowTrips]).range([1.8, 8.5]);
+  const widthScale = scaleSqrt().domain([1, maxFlowTrips]).range([1.8, 8.5]);
   const items = [];
 
   [...visibleFlows].reverse().forEach((flow) => {
@@ -70,21 +72,18 @@ function drawFlowArcs(flowLayer, visibleFlows, maxFlowTrips, onHoverDest, onSele
 
 function drawStationMarkers({
   stationLayer,
-  stationStats,
-  maxDepartures,
+  rankedStations,
+  radiusScale,
   selectedStationIdx,
   destTripLookup,
   precipMode,
   onSelectStation,
   onHoverDest,
 }) {
-  const radiusScale = d3.scaleSqrt().domain([0, maxDepartures]).range([4.5, 19]);
   const { fill: baseFill, stroke: baseStroke } = getStationColors(precipMode);
   const destMarkers = [];
 
-  const orderedStations = [...stationStats].sort((a, b) => b.departures - a.departures);
-
-  orderedStations.forEach((st) => {
+  rankedStations.forEach((st) => {
     const isSelected = st.idx === selectedStationIdx;
     const isDest = destTripLookup.has(st.idx);
     const hasTrips = st.departures > 0;
@@ -124,10 +123,8 @@ function drawStationMarkers({
       ...baseStyle,
     });
 
-    const wetDeltaStr =
-      st.wetChangePct !== null
-        ? `${st.wetChangePct >= 0 ? '+' : ''}${st.wetChangePct.toFixed(0)}% in wet hrs`
-        : 'n/a in wet hrs';
+    const wetPct = formatSignedPct(st.wetChangePct);
+    const wetDeltaStr = wetPct ? `${wetPct} in wet hrs` : 'n/a in wet hrs';
     const destLine = isDest
       ? `<br/><span style="color:#4f46e5">Trips from selected: <strong>${destTripLookup.get(
           st.idx
@@ -160,6 +157,7 @@ function drawStationMarkers({
 
 export default function StationMap({
   stationStats,
+  rankedStations,
   selectedStationIdx,
   selectedDestIdx,
   selectedFlows,
@@ -179,8 +177,13 @@ export default function StationMap({
   const [topN, setTopN] = useState(10);
 
   const maxDepartures = useMemo(
-    () => Math.max(1, d3.max(stationStats, (s) => s.departures) || 1),
+    () => Math.max(1, max(stationStats, (s) => s.departures) || 1),
     [stationStats]
+  );
+
+  const radiusScale = useMemo(
+    () => scaleSqrt().domain([0, maxDepartures]).range(STATION_RADIUS_RANGE),
+    [maxDepartures]
   );
 
   const visibleFlows = useMemo(() => {
@@ -195,7 +198,7 @@ export default function StationMap({
   }, [selectedStationIdx, selectedDestIdx, selectedFlows, topN]);
 
   const maxFlowTrips = useMemo(
-    () => Math.max(1, d3.max(visibleFlows, (f) => f.trips) || 1),
+    () => Math.max(1, max(visibleFlows, (f) => f.trips) || 1),
     [visibleFlows]
   );
 
@@ -265,8 +268,8 @@ export default function StationMap({
 
     destMarkersRef.current = drawStationMarkers({
       stationLayer,
-      stationStats,
-      maxDepartures,
+      rankedStations,
+      radiusScale,
       selectedStationIdx,
       destTripLookup,
       precipMode,
@@ -274,10 +277,10 @@ export default function StationMap({
       onHoverDest,
     });
   }, [
-    stationStats,
+    rankedStations,
+    radiusScale,
     selectedStationIdx,
     visibleFlows,
-    maxDepartures,
     maxFlowTrips,
     precipMode,
     onSelectStation,
@@ -338,11 +341,6 @@ export default function StationMap({
       ]),
     ];
   }, [maxDepartures]);
-
-  const legendScale = useMemo(
-    () => d3.scaleSqrt().domain([0, maxDepartures]).range([4.5, 19]),
-    [maxDepartures]
-  );
 
   const markerLegendColor = getStationColors(precipMode).fill;
 
@@ -438,7 +436,7 @@ export default function StationMap({
           </div>
           <div className="flex items-end gap-2.5">
             {legendVals.map((val) => {
-              const r = legendScale(val);
+              const r = radiusScale(val);
               const d = Math.round(r * 2);
               return (
                 <div key={val} className="flex flex-col items-center gap-1">

@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as d3 from 'd3';
+import { useEffect, useRef, useState } from 'react';
+import { axisBottom, axisLeft, line, max, pointer, scaleLinear, select } from 'd3';
+import { useContainerSize } from '../hooks/useContainerSize';
 import { formatRate, formatSignedPct } from '../utils/aggregations';
+
+const INITIAL_SIZE = { width: 460, height: 210 };
 
 export default function HourlyWeatherChart({
   hourlySeries,
@@ -11,20 +14,8 @@ export default function HourlyWeatherChart({
 }) {
   const containerRef = useRef(null);
   const svgRef = useRef(null);
-  const [size, setSize] = useState({ width: 460, height: 210 });
+  const size = useContainerSize(containerRef, INITIAL_SIZE);
   const [hover, setHover] = useState(null);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      if (rect && rect.width > 40 && rect.height > 40) {
-        setSize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
-      }
-    });
-    ro.observe(containerRef.current);
-    return () => ro.disconnect();
-  }, []);
 
   const hasAnyData = hourlySeries.some(
     (d) => (d.dryAvg !== null && d.dryAvg > 0) || (d.wetAvg !== null && d.wetAvg > 0)
@@ -33,7 +24,7 @@ export default function HourlyWeatherChart({
 
   useEffect(() => {
     if (!svgRef.current) return;
-    const svg = d3.select(svgRef.current);
+    const svg = select(svgRef.current);
     svg.selectAll('*').remove();
 
     const { width, height } = size;
@@ -48,11 +39,11 @@ export default function HourlyWeatherChart({
       .attr('transform', `translate(${margin.left},${margin.top})`);
 
     const maxY =
-      d3.max(hourlySeries, (d) => Math.max(d.dryAvg || 0, d.wetAvg || 0)) || 1;
-    const y = d3.scaleLinear().domain([0, maxY * 1.14]).nice().range([innerH, 0]);
-    const x = d3.scaleLinear().domain([0, 23]).range([0, innerW]);
+      max(hourlySeries, (d) => Math.max(d.dryAvg || 0, d.wetAvg || 0)) || 1;
+    const y = scaleLinear().domain([0, maxY * 1.14]).nice().range([innerH, 0]);
+    const x = scaleLinear().domain([0, 23]).range([0, innerW]);
 
-    const grid = g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
+    const grid = g.append('g').call(axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
     grid.select('.domain').remove();
     grid.selectAll('line').attr('stroke', '#e2e8f0');
 
@@ -60,15 +51,14 @@ export default function HourlyWeatherChart({
       .append('g')
       .attr('transform', `translate(0,${innerH})`)
       .call(
-        d3
-          .axisBottom(x)
+        axisBottom(x)
           .tickValues([0, 3, 6, 9, 12, 15, 18, 21, 23])
           .tickFormat((h) => `${String(h).padStart(2, '0')}h`)
       );
     xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
     xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
-    const yAxis = g.append('g').call(d3.axisLeft(y).ticks(4));
+    const yAxis = g.append('g').call(axisLeft(y).ticks(4));
     yAxis.selectAll('.domain, line').remove();
     yAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
@@ -85,14 +75,12 @@ export default function HourlyWeatherChart({
     const dryOpacity = precipMode === 'wet' ? 0.3 : 1;
     const wetOpacity = precipMode === 'dry' ? 0.3 : 1;
 
-    const dryLine = d3
-      .line()
+    const dryLine = line()
       .defined((d) => d.dryAvg !== null)
       .x((d) => x(d.hour))
       .y((d) => y(d.dryAvg));
 
-    const wetLine = d3
-      .line()
+    const wetLine = line()
       .defined((d) => d.wetAvg !== null)
       .x((d) => x(d.hour))
       .y((d) => y(d.wetAvg));
@@ -162,7 +150,7 @@ export default function HourlyWeatherChart({
       .attr('fill', 'transparent')
       .style('cursor', 'crosshair')
       .on('mousemove', (event) => {
-        const [mx] = d3.pointer(event);
+        const [mx] = pointer(event);
         const hr = Math.max(0, Math.min(23, Math.round(x.invert(mx))));
         const item = hourlySeries[hr];
         const px = x(hr);
@@ -234,7 +222,7 @@ export default function HourlyWeatherChart({
             style={{ opacity: precipMode === 'dry' ? 0.4 : 1 }}
           >
             <span className="h-[2.5px] w-3 bg-blue-600" />
-            Wet (&ge; {precipThreshold} mm)
+            Wet (&ge; {precipThreshold} mm/h)
           </span>
         </div>
       </div>
