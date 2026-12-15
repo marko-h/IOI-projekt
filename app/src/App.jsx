@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useBikeData } from './hooks/useBikeData';
+import {
+  computeDashboardAggregations,
+  createDefaultFilters,
+  isDefaultFilters,
+} from './utils/aggregations';
+import SummaryStats from './components/SummaryStats';
+import FilterBar from './components/FilterBar';
+import StationMap from './components/StationMap';
+import HourlyWeatherChart from './components/HourlyWeatherChart';
+import StationDetailCard from './components/StationDetailCard';
+import DailyChart from './components/DailyChart';
+
+export default function App() {
+  const { data, loading, error } = useBikeData();
+  const [filters, setFilters] = useState(null);
+  const [hoveredDestIdx, setHoveredDestIdx] = useState(null);
+
+  useEffect(() => {
+    if (data && !filters) {
+      setFilters(createDefaultFilters(data.meta));
+    }
+  }, [data, filters]);
+
+  const handleFilterChange = useCallback((patch) => {
+    setFilters((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
+  const handleReset = useCallback(() => {
+    if (data) {
+      setFilters(createDefaultFilters(data.meta));
+      setHoveredDestIdx(null);
+    }
+  }, [data]);
+
+  const handleSelectStation = useCallback((stationIdx) => {
+    setHoveredDestIdx(null);
+    setFilters((prev) =>
+      prev
+        ? { ...prev, selectedStationIdx: stationIdx, selectedDestIdx: null }
+        : prev
+    );
+  }, []);
+
+  const handleSelectDest = useCallback((destIdx) => {
+    setHoveredDestIdx(null);
+    setFilters((prev) => {
+      if (!prev || prev.selectedStationIdx === null) return prev;
+      const next = prev.selectedDestIdx === destIdx ? null : destIdx;
+      return { ...prev, selectedDestIdx: next };
+    });
+  }, []);
+
+  const handleFlipRoute = useCallback(() => {
+    setHoveredDestIdx(null);
+    setFilters((prev) => {
+      if (!prev || prev.selectedStationIdx === null || prev.selectedDestIdx === null) {
+        return prev;
+      }
+      return {
+        ...prev,
+        selectedStationIdx: prev.selectedDestIdx,
+        selectedDestIdx: prev.selectedStationIdx,
+      };
+    });
+  }, []);
+
+  const handleBrushRange = useCallback((startDateIdx, endDateIdx) => {
+    setFilters((prev) =>
+      prev ? { ...prev, startDateIdx, endDateIdx } : prev
+    );
+  }, []);
+
+  const agg = useMemo(() => {
+    if (!data || !filters) return null;
+    return computeDashboardAggregations(data, filters);
+  }, [data, filters]);
+
+  if (error) {
+    return (
+      <div className="grid h-screen place-items-center bg-slate-100 text-sm text-red-700">
+        Error loading data: {error}
+      </div>
+    );
+  }
+
+  if (loading || !filters || !agg) {
+    return (
+      <div className="grid h-screen place-items-center bg-slate-100 text-sm text-slate-600">
+        Loading Ljubljana bike-sharing &amp; weather dataset&hellip;
+      </div>
+    );
+  }
+
+  const selectedStation =
+    filters.selectedStationIdx !== null
+      ? agg.stationStats[filters.selectedStationIdx]
+      : null;
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900 antialiased lg:h-screen lg:overflow-hidden">
+      <div className="mx-auto flex h-full max-w-[1680px] flex-col border-x border-slate-300 bg-white">
+        <SummaryStats
+          stats={agg.kpis}
+          meta={data.meta}
+          precipThreshold={filters.precipThreshold}
+          selectedStation={selectedStation}
+          selectedRoute={agg.selectedRoute}
+        />
+
+        <FilterBar
+          meta={data.meta}
+          filters={filters}
+          isDefault={isDefaultFilters(filters, data.meta)}
+          onChange={handleFilterChange}
+          onReset={handleReset}
+        />
+
+        <main className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-slate-300 lg:grid-cols-[1.4fr_1fr] lg:divide-x lg:divide-y-0">
+          <StationMap
+            stationStats={agg.stationStats}
+            rankedStations={agg.rankedStations}
+            selectedStationIdx={filters.selectedStationIdx}
+            selectedDestIdx={filters.selectedDestIdx}
+            selectedFlows={agg.selectedFlows}
+            hoveredDestIdx={hoveredDestIdx}
+            precipMode={filters.precipMode}
+            precipThreshold={filters.precipThreshold}
+            onSelectStation={handleSelectStation}
+            onSelectDest={handleSelectDest}
+            onHoverDest={setHoveredDestIdx}
+          />
+
+          <div className="flex min-h-0 flex-col divide-y divide-slate-300">
+            <HourlyWeatherChart
+              hourlySeries={agg.hourlySeries}
+              selectedStation={selectedStation}
+              selectedRoute={agg.selectedRoute}
+              precipMode={filters.precipMode}
+              precipThreshold={filters.precipThreshold}
+            />
+
+            <StationDetailCard
+              rankedStations={agg.rankedStations}
+              selectedStation={selectedStation}
+              selectedRoute={agg.selectedRoute}
+              selectedFlows={agg.selectedFlows}
+              selectedUnmappedDest={agg.selectedUnmappedDest}
+              hoveredDestIdx={hoveredDestIdx}
+              onSelectStation={handleSelectStation}
+              onSelectDest={handleSelectDest}
+              onFlipRoute={handleFlipRoute}
+              onHoverDest={setHoveredDestIdx}
+            />
+          </div>
+        </main>
+
+        <DailyChart
+          dailySeries={agg.dailySeries}
+          startDateIdx={filters.startDateIdx}
+          endDateIdx={filters.endDateIdx}
+          precipMode={filters.precipMode}
+          precipThreshold={filters.precipThreshold}
+          selectedStation={selectedStation}
+          selectedRoute={agg.selectedRoute}
+          onBrushRange={handleBrushRange}
+        />
+      </div>
+    </div>
+  );
+}
