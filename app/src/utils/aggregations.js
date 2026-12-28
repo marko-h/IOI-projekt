@@ -60,12 +60,15 @@ function buildPeriodSeries(labels, dryTrips, wetTrips, dryHours, wetHours) {
   return labels.map((label, i) => {
     const dryAvg = dryHours[i] > 0 ? dryTrips[i] / dryHours[i] : null;
     const wetAvg = wetHours[i] > 0 ? wetTrips[i] / wetHours[i] : null;
+    const totalHours = dryHours[i] + wetHours[i];
+    const allAvg = totalHours > 0 ? (dryTrips[i] + wetTrips[i]) / totalHours : null;
     return {
       label,
       dryHours: dryHours[i],
       wetHours: wetHours[i],
       dryAvg,
       wetAvg,
+      allAvg,
       changePct: calcPercentChange(dryAvg, wetAvg),
     };
   });
@@ -400,6 +403,9 @@ export function computeDashboardAggregations(data, filters) {
     const wetHours = wetHoursByHour[hour];
     const dryAvg = dryHours > 0 ? dryTripsByHour[hour] / dryHours : null;
     const wetAvg = wetHours > 0 ? wetTripsByHour[hour] / wetHours : null;
+    const totalHours = dryHours + wetHours;
+    const allAvg =
+      totalHours > 0 ? (dryTripsByHour[hour] + wetTripsByHour[hour]) / totalHours : null;
 
     return {
       hour,
@@ -407,6 +413,7 @@ export function computeDashboardAggregations(data, filters) {
       wetHours,
       dryAvg,
       wetAvg,
+      allAvg,
       changePct: calcPercentChange(dryAvg, wetAvg),
     };
   });
@@ -434,6 +441,9 @@ export function computeDashboardAggregations(data, filters) {
 
   const dryAvgHr = totalCrossDryHours > 0 ? totalCrossDryTrips / totalCrossDryHours : null;
   const wetAvgHr = totalCrossWetHours > 0 ? totalCrossWetTrips / totalCrossWetHours : null;
+  const totalCrossHours = totalCrossDryHours + totalCrossWetHours;
+  const allAvgHr =
+    totalCrossHours > 0 ? (totalCrossDryTrips + totalCrossWetTrips) / totalCrossHours : null;
 
   const displayedTrips = hasRouteSelection
     ? selectedRoute.trips
@@ -455,6 +465,7 @@ export function computeDashboardAggregations(data, filters) {
       displayedTrips,
       activeDaysCount: hourState.activeDaysCount,
       meanTemp: hourState.meanTemp,
+      allAvgHr,
       dryAvgHr,
       wetAvgHr,
       overallWetChangePct: calcPercentChange(dryAvgHr, wetAvgHr),

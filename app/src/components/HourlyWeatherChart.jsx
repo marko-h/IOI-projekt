@@ -11,16 +11,28 @@ const PERIOD_MODES = [
   ['month', 'Month', 'Monthly Pattern: Dry vs. Wet'],
 ];
 
-function drawGroupedBars({ g, series, y, innerW, innerH, margin, width, dryOpacity, wetOpacity, setHover }) {
+function drawGroupedBars({
+  g,
+  series,
+  y,
+  innerW,
+  innerH,
+  margin,
+  width,
+  dryOpacity,
+  wetOpacity,
+  allOpacity,
+  setHover,
+}) {
   const x = scaleBand()
     .domain(series.map((d) => d.label))
     .range([0, innerW])
     .padding(0.24);
 
   const xSub = scaleBand()
-    .domain(['dry', 'wet'])
+    .domain(['all', 'dry', 'wet'])
     .range([0, x.bandwidth()])
-    .padding(0.1);
+    .padding(0.12);
 
   const xAxis = g.append('g').attr('transform', `translate(0,${innerH})`).call(axisBottom(x));
   xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
@@ -40,6 +52,15 @@ function drawGroupedBars({ g, series, y, innerW, innerH, margin, width, dryOpaci
     .data(series)
     .join('g')
     .attr('transform', (d) => `translate(${x(d.label)},0)`);
+
+  groups
+    .append('rect')
+    .attr('x', xSub('all'))
+    .attr('y', (d) => (d.allAvg !== null ? y(d.allAvg) : innerH))
+    .attr('width', xSub.bandwidth())
+    .attr('height', (d) => (d.allAvg !== null ? Math.max(0, innerH - y(d.allAvg)) : 0))
+    .attr('fill', '#94a3b8')
+    .attr('fill-opacity', allOpacity);
 
   groups
     .append('rect')
@@ -152,9 +173,22 @@ export default function HourlyWeatherChart({
 
     const dryOpacity = precipMode === 'wet' ? 0.3 : 1;
     const wetOpacity = precipMode === 'dry' ? 0.3 : 1;
+    const allOpacity = precipMode === 'all' ? 0.72 : 0.25;
 
     if (period !== 'hour') {
-      drawGroupedBars({ g, series, y, innerW, innerH, margin, width, dryOpacity, wetOpacity, setHover });
+      drawGroupedBars({
+        g,
+        series,
+        y,
+        innerW,
+        innerH,
+        margin,
+        width,
+        dryOpacity,
+        wetOpacity,
+        allOpacity,
+        setHover,
+      });
       return;
     }
 
@@ -171,6 +205,11 @@ export default function HourlyWeatherChart({
     xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
     xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
+    const allLine = line()
+      .defined((d) => d.allAvg !== null)
+      .x((d) => x(d.hour))
+      .y((d) => y(d.allAvg));
+
     const dryLine = line()
       .defined((d) => d.dryAvg !== null)
       .x((d) => x(d.hour))
@@ -180,6 +219,15 @@ export default function HourlyWeatherChart({
       .defined((d) => d.wetAvg !== null)
       .x((d) => x(d.hour))
       .y((d) => y(d.wetAvg));
+
+    g.append('path')
+      .datum(hourlySeries)
+      .attr('fill', 'none')
+      .attr('stroke', '#475569')
+      .attr('stroke-width', 1.4)
+      .attr('stroke-dasharray', '4,3')
+      .attr('stroke-opacity', allOpacity)
+      .attr('d', allLine);
 
     g.append('path')
       .datum(hourlySeries)
@@ -224,6 +272,14 @@ export default function HourlyWeatherChart({
       .attr('stroke-dasharray', '2,2')
       .style('display', 'none');
 
+    const hoverAllDot = g
+      .append('circle')
+      .attr('r', 3.2)
+      .attr('fill', '#475569')
+      .attr('stroke', '#ffffff')
+      .attr('stroke-width', 1.4)
+      .style('display', 'none');
+
     const hoverDryDot = g
       .append('circle')
       .attr('r', 4.2)
@@ -253,6 +309,15 @@ export default function HourlyWeatherChart({
 
         hoverLine.attr('x1', px).attr('x2', px).style('display', null);
 
+        if (item.allAvg !== null) {
+          hoverAllDot
+            .attr('cx', px)
+            .attr('cy', y(item.allAvg))
+            .style('display', null);
+        } else {
+          hoverAllDot.style('display', 'none');
+        }
+
         if (item.dryAvg !== null) {
           hoverDryDot
             .attr('cx', px)
@@ -280,6 +345,7 @@ export default function HourlyWeatherChart({
       })
       .on('mouseleave', () => {
         hoverLine.style('display', 'none');
+        hoverAllDot.style('display', 'none');
         hoverDryDot.style('display', 'none');
         hoverWetDot.style('display', 'none');
         setHover(null);
@@ -328,17 +394,28 @@ export default function HourlyWeatherChart({
 
         <div className="flex shrink-0 items-center gap-3 text-[11px] text-slate-700">
           <span
+            className="inline-flex items-center gap-1.5 font-medium text-slate-600"
+            style={{ opacity: precipMode === 'all' ? 0.85 : 0.35 }}
+          >
+            {period === 'hour' ? (
+              <span className="w-3 border-t-[1.5px] border-dashed border-slate-600" />
+            ) : (
+              <span className="h-2.5 w-2.5 bg-slate-400" />
+            )}
+            All
+          </span>
+          <span
             className="inline-flex items-center gap-1.5 font-medium"
             style={{ opacity: precipMode === 'wet' ? 0.4 : 1 }}
           >
-            <span className="h-[2.5px] w-3 bg-amber-600" />
+            <span className={period === 'hour' ? 'h-[2.5px] w-3 bg-amber-600' : 'h-2.5 w-2.5 bg-amber-600'} />
             Dry
           </span>
           <span
             className="inline-flex items-center gap-1.5 font-medium"
             style={{ opacity: precipMode === 'dry' ? 0.4 : 1 }}
           >
-            <span className="h-[2.5px] w-3 bg-blue-600" />
+            <span className={period === 'hour' ? 'h-[2.5px] w-3 bg-blue-600' : 'h-2.5 w-2.5 bg-blue-600'} />
             Wet (&ge; {precipThreshold} mm/h)
           </span>
         </div>
@@ -365,6 +442,15 @@ export default function HourlyWeatherChart({
           >
             <div className="mb-1 border-b border-slate-200 pb-0.5 font-semibold tabular-nums text-slate-900">
               {hover.title}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-medium text-slate-600">All:</span>
+              <span className="tabular-nums">
+                <strong>{formatRate(hover.item.allAvg)}</strong>/hr{' '}
+                <span className="text-slate-500">
+                  ({hover.item.dryHours + hover.item.wetHours}h)
+                </span>
+              </span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium text-amber-700">Dry:</span>

@@ -42,6 +42,13 @@ export default function SummaryStats({
         </div>
 
         <div className="px-3.5">
+          <dt className="text-[10.5px] font-medium text-slate-500">All avg/hr</dt>
+          <dd className="text-[14px] font-bold tabular-nums text-slate-700">
+            {formatRate(stats.allAvgHr)}
+          </dd>
+        </div>
+
+        <div className="px-3.5">
           <dt className="text-[10.5px] font-medium text-slate-500">Dry avg/hr</dt>
           <dd className="text-[14px] font-bold tabular-nums text-amber-600">
             {formatRate(stats.dryAvgHr)}
