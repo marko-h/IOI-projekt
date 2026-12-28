@@ -1,3 +1,9 @@
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTH_LABELS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
 export function formatRate(v) {
   if (v === null || Number.isNaN(v)) return '—';
   if (v >= 10) return v.toFixed(1);
@@ -50,6 +56,21 @@ function calcPercentChange(dryRate, wetRate) {
   return ((wetRate - dryRate) / dryRate) * 100;
 }
 
+function buildPeriodSeries(labels, dryTrips, wetTrips, dryHours, wetHours) {
+  return labels.map((label, i) => {
+    const dryAvg = dryHours[i] > 0 ? dryTrips[i] / dryHours[i] : null;
+    const wetAvg = wetHours[i] > 0 ? wetTrips[i] / wetHours[i] : null;
+    return {
+      label,
+      dryHours: dryHours[i],
+      wetHours: wetHours[i],
+      dryAvg,
+      wetAvg,
+      changePct: calcPercentChange(dryAvg, wetAvg),
+    };
+  });
+}
+
 function buildFlowStats({
   destIdx,
   origin,
@@ -94,21 +115,30 @@ function classifyHours(hours, dates, filters) {
   const mapHourFlags = new Array(numHours).fill(false);
   const wetHourFlags = new Array(numHours).fill(false);
 
-  const dailyMeta = dates.map((dateStr, dateIdx) => ({
-    dateIdx,
-    dateStr,
-    date: new Date(`${dateStr}T12:00:00`),
-    active: false,
-    inRange: dateIdx >= filters.startDateIdx && dateIdx <= filters.endDateIdx,
-    trips: 0,
-    tempSum: 0,
-    hourCount: 0,
-    totalPrecip: 0,
-    wetHours: 0,
-  }));
+  const dailyMeta = dates.map((dateStr, dateIdx) => {
+    const date = new Date(`${dateStr}T12:00:00`);
+    return {
+      dateIdx,
+      dateStr,
+      date,
+      weekday: (date.getDay() + 6) % 7,
+      month: date.getMonth(),
+      active: false,
+      inRange: dateIdx >= filters.startDateIdx && dateIdx <= filters.endDateIdx,
+      trips: 0,
+      tempSum: 0,
+      hourCount: 0,
+      totalPrecip: 0,
+      wetHours: 0,
+    };
+  });
 
   const dryHoursByHour = new Array(24).fill(0);
   const wetHoursByHour = new Array(24).fill(0);
+  const dryHoursByWeekday = new Array(7).fill(0);
+  const wetHoursByWeekday = new Array(7).fill(0);
+  const dryHoursByMonth = new Array(12).fill(0);
+  const wetHoursByMonth = new Array(12).fill(0);
 
   let totalCrossDryHours = 0;
   let totalCrossWetHours = 0;
@@ -139,9 +169,13 @@ function classifyHours(hours, dates, filters) {
       crossHourFlags[i] = true;
       if (isWet) {
         wetHoursByHour[h.hour] += 1;
+        wetHoursByWeekday[day.weekday] += 1;
+        wetHoursByMonth[day.month] += 1;
         totalCrossWetHours += 1;
       } else {
         dryHoursByHour[h.hour] += 1;
+        dryHoursByWeekday[day.weekday] += 1;
+        dryHoursByMonth[day.month] += 1;
         totalCrossDryHours += 1;
       }
 
@@ -162,6 +196,10 @@ function classifyHours(hours, dates, filters) {
     dailyMeta,
     dryHoursByHour,
     wetHoursByHour,
+    dryHoursByWeekday,
+    wetHoursByWeekday,
+    dryHoursByMonth,
+    wetHoursByMonth,
     totalCrossDryHours,
     totalCrossWetHours,
     activeDaysCount: activeMapDays.size,
@@ -183,6 +221,10 @@ export function computeDashboardAggregations(data, filters) {
     dailyMeta,
     dryHoursByHour,
     wetHoursByHour,
+    dryHoursByWeekday,
+    wetHoursByWeekday,
+    dryHoursByMonth,
+    wetHoursByMonth,
     totalCrossDryHours,
     totalCrossWetHours,
   } = hourState;
@@ -198,6 +240,10 @@ export function computeDashboardAggregations(data, filters) {
 
   const dryTripsByHour = new Array(24).fill(0);
   const wetTripsByHour = new Array(24).fill(0);
+  const dryTripsByWeekday = new Array(7).fill(0);
+  const wetTripsByWeekday = new Array(7).fill(0);
+  const dryTripsByMonth = new Array(12).fill(0);
+  const wetTripsByMonth = new Array(12).fill(0);
 
   const destFlows = new Map();
   const destWeather = new Map();
@@ -239,11 +285,16 @@ export function computeDashboardAggregations(data, filters) {
       }
 
       if (matchesScope) {
+        const day = dailyMeta[h.dateIdx];
         if (isWet) {
           wetTripsByHour[h.hour] += 1;
+          wetTripsByWeekday[day.weekday] += 1;
+          wetTripsByMonth[day.month] += 1;
           totalCrossWetTrips += 1;
         } else {
           dryTripsByHour[h.hour] += 1;
+          dryTripsByWeekday[day.weekday] += 1;
+          dryTripsByMonth[day.month] += 1;
           totalCrossDryTrips += 1;
         }
       }
@@ -360,6 +411,22 @@ export function computeDashboardAggregations(data, filters) {
     };
   });
 
+  const weekdaySeries = buildPeriodSeries(
+    WEEKDAY_LABELS,
+    dryTripsByWeekday,
+    wetTripsByWeekday,
+    dryHoursByWeekday,
+    wetHoursByWeekday
+  );
+
+  const monthSeries = buildPeriodSeries(
+    MONTH_LABELS,
+    dryTripsByMonth,
+    wetTripsByMonth,
+    dryHoursByMonth,
+    wetHoursByMonth
+  );
+
   const dailySeries = dailyMeta.map((day) => ({
     ...day,
     meanTemp: day.hourCount > 0 ? day.tempSum / day.hourCount : null,
@@ -381,6 +448,8 @@ export function computeDashboardAggregations(data, filters) {
     selectedRoute,
     selectedUnmappedDest,
     hourlySeries,
+    weekdaySeries,
+    monthSeries,
     dailySeries,
     kpis: {
       displayedTrips,

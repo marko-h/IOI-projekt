@@ -1,12 +1,93 @@
 import { useEffect, useRef, useState } from 'react';
-import { axisBottom, axisLeft, line, max, pointer, scaleLinear, select } from 'd3';
+import { axisBottom, axisLeft, line, max, pointer, scaleBand, scaleLinear, select } from 'd3';
 import { useContainerSize } from '../hooks/useContainerSize';
 import { formatRate, formatSignedPct } from '../utils/aggregations';
 
 const INITIAL_SIZE = { width: 460, height: 210 };
 
+const PERIOD_MODES = [
+  ['hour', 'Hour', 'Hourly Pattern: Dry vs. Wet'],
+  ['weekday', 'Weekday', 'Days of Week Pattern: Dry vs. Wet'],
+  ['month', 'Month', 'Monthly Pattern: Dry vs. Wet'],
+];
+
+function drawGroupedBars({ g, series, y, innerW, innerH, margin, width, dryOpacity, wetOpacity, setHover }) {
+  const x = scaleBand()
+    .domain(series.map((d) => d.label))
+    .range([0, innerW])
+    .padding(0.24);
+
+  const xSub = scaleBand()
+    .domain(['dry', 'wet'])
+    .range([0, x.bandwidth()])
+    .padding(0.1);
+
+  const xAxis = g.append('g').attr('transform', `translate(0,${innerH})`).call(axisBottom(x));
+  xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
+  xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
+
+  const hoverBand = g
+    .append('rect')
+    .attr('y', 0)
+    .attr('height', innerH)
+    .attr('fill', '#e2e8f0')
+    .attr('fill-opacity', 0.45)
+    .style('pointer-events', 'none')
+    .style('display', 'none');
+
+  const groups = g
+    .selectAll('.period-group')
+    .data(series)
+    .join('g')
+    .attr('transform', (d) => `translate(${x(d.label)},0)`);
+
+  groups
+    .append('rect')
+    .attr('x', xSub('dry'))
+    .attr('y', (d) => (d.dryAvg !== null ? y(d.dryAvg) : innerH))
+    .attr('width', xSub.bandwidth())
+    .attr('height', (d) => (d.dryAvg !== null ? Math.max(0, innerH - y(d.dryAvg)) : 0))
+    .attr('fill', '#d97706')
+    .attr('fill-opacity', dryOpacity * 0.9);
+
+  groups
+    .append('rect')
+    .attr('x', xSub('wet'))
+    .attr('y', (d) => (d.wetAvg !== null ? y(d.wetAvg) : innerH))
+    .attr('width', xSub.bandwidth())
+    .attr('height', (d) => (d.wetAvg !== null ? Math.max(0, innerH - y(d.wetAvg)) : 0))
+    .attr('fill', '#2563eb')
+    .attr('fill-opacity', wetOpacity * 0.9);
+
+  const stepW = x.step();
+  groups
+    .append('rect')
+    .attr('x', -(stepW - x.bandwidth()) / 2)
+    .attr('y', 0)
+    .attr('width', stepW)
+    .attr('height', innerH)
+    .attr('fill', 'transparent')
+    .style('cursor', 'crosshair')
+    .on('mouseenter', (_, item) => {
+      const bandX = x(item.label);
+      hoverBand.attr('x', bandX - 2).attr('width', x.bandwidth() + 4).style('display', null);
+      setHover({
+        title: item.label,
+        item,
+        x: margin.left + bandX + x.bandwidth() / 2,
+        containerW: width,
+      });
+    })
+    .on('mouseleave', () => {
+      hoverBand.style('display', 'none');
+      setHover(null);
+    });
+}
+
 export default function HourlyWeatherChart({
   hourlySeries,
+  weekdaySeries,
+  monthSeries,
   selectedStation,
   selectedRoute,
   precipMode,
@@ -15,15 +96,24 @@ export default function HourlyWeatherChart({
   const containerRef = useRef(null);
   const svgRef = useRef(null);
   const size = useContainerSize(containerRef, INITIAL_SIZE);
+  const [period, setPeriod] = useState('hour');
   const [hover, setHover] = useState(null);
 
-  const hasAnyData = hourlySeries.some(
+  const series =
+    period === 'hour' ? hourlySeries : period === 'weekday' ? weekdaySeries : monthSeries;
+
+  const hasAnyData = series.some(
     (d) => (d.dryAvg !== null && d.dryAvg > 0) || (d.wetAvg !== null && d.wetAvg > 0)
   );
-  const hasAnyWetHours = hourlySeries.some((d) => d.wetHours > 0);
+  const hasAnyWetHours = series.some((d) => d.wetHours > 0);
+  const heading = PERIOD_MODES.find(([id]) => id === period)[2];
 
   useEffect(() => {
-    if (!svgRef.current) return;
+    setHover(null);
+  }, [period]);
+
+  useEffect(() => {
+    if (!svgRef.current || !hasAnyData) return;
     const svg = select(svgRef.current);
     svg.selectAll('*').remove();
 
@@ -39,24 +129,12 @@ export default function HourlyWeatherChart({
       .attr('transform', `translate(${margin.left},${margin.top})`);
 
     const maxY =
-      max(hourlySeries, (d) => Math.max(d.dryAvg || 0, d.wetAvg || 0)) || 1;
+      max(series, (d) => Math.max(d.dryAvg || 0, d.wetAvg || 0)) || 1;
     const y = scaleLinear().domain([0, maxY * 1.14]).nice().range([innerH, 0]);
-    const x = scaleLinear().domain([0, 23]).range([0, innerW]);
 
     const grid = g.append('g').call(axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''));
     grid.select('.domain').remove();
     grid.selectAll('line').attr('stroke', '#e2e8f0');
-
-    const xAxis = g
-      .append('g')
-      .attr('transform', `translate(0,${innerH})`)
-      .call(
-        axisBottom(x)
-          .tickValues([0, 3, 6, 9, 12, 15, 18, 21, 23])
-          .tickFormat((h) => `${String(h).padStart(2, '0')}h`)
-      );
-    xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
-    xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
     const yAxis = g.append('g').call(axisLeft(y).ticks(4));
     yAxis.selectAll('.domain, line').remove();
@@ -74,6 +152,24 @@ export default function HourlyWeatherChart({
 
     const dryOpacity = precipMode === 'wet' ? 0.3 : 1;
     const wetOpacity = precipMode === 'dry' ? 0.3 : 1;
+
+    if (period !== 'hour') {
+      drawGroupedBars({ g, series, y, innerW, innerH, margin, width, dryOpacity, wetOpacity, setHover });
+      return;
+    }
+
+    const x = scaleLinear().domain([0, 23]).range([0, innerW]);
+
+    const xAxis = g
+      .append('g')
+      .attr('transform', `translate(0,${innerH})`)
+      .call(
+        axisBottom(x)
+          .tickValues([0, 3, 6, 9, 12, 15, 18, 21, 23])
+          .tickFormat((h) => `${String(h).padStart(2, '0')}h`)
+      );
+    xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
+    xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
     const dryLine = line()
       .defined((d) => d.dryAvg !== null)
@@ -176,6 +272,7 @@ export default function HourlyWeatherChart({
         }
 
         setHover({
+          title: `${String(item.hour).padStart(2, '0')}:00–${String((item.hour + 1) % 24).padStart(2, '0')}:00`,
           item,
           x: margin.left + px,
           containerW: width,
@@ -187,18 +284,38 @@ export default function HourlyWeatherChart({
         hoverWetDot.style('display', 'none');
         setHover(null);
       });
-  }, [hourlySeries, size, precipMode]);
+  }, [series, hourlySeries, period, size, precipMode, hasAnyData]);
 
   return (
     <section
       className="flex min-h-[185px] flex-[1.05] flex-col overflow-hidden bg-white"
       aria-label="Hourly dry vs wet chart"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
         <div className="min-w-0">
-          <h2 className="text-[12.5px] font-semibold text-slate-900">
-            Hourly Pattern: Dry vs. Wet
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[12.5px] font-semibold text-slate-900">{heading}</h2>
+            <div
+              className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300"
+              role="group"
+              aria-label="Time grouping"
+            >
+              {PERIOD_MODES.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`cursor-pointer px-1.5 py-0.5 text-[10.5px] font-medium transition-colors ${
+                    period === id
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                  onClick={() => setPeriod(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="truncate text-[11px] text-slate-500">
             {selectedRoute
               ? `${selectedRoute.origin.name} → ${selectedRoute.dest.name}`
@@ -247,8 +364,7 @@ export default function HourlyWeatherChart({
             }}
           >
             <div className="mb-1 border-b border-slate-200 pb-0.5 font-semibold tabular-nums text-slate-900">
-              {String(hover.item.hour).padStart(2, '0')}:00–
-              {String((hover.item.hour + 1) % 24).padStart(2, '0')}:00
+              {hover.title}
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="font-medium text-amber-700">Dry:</span>

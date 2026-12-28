@@ -135,6 +135,8 @@ export default function App() {
           <div className="flex min-h-0 flex-col divide-y divide-slate-300">
             <HourlyWeatherChart
               hourlySeries={agg.hourlySeries}
+              weekdaySeries={agg.weekdaySeries}
+              monthSeries={agg.monthSeries}
               selectedStation={selectedStation}
               selectedRoute={agg.selectedRoute}
               precipMode={filters.precipMode}
