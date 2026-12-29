@@ -52,6 +52,20 @@ export default function App() {
     });
   }, []);
 
+  const handleSelectRoute = useCallback((originIdx, destIdx) => {
+    setHoveredDestIdx(null);
+    setFilters((prev) => {
+      if (!prev) return prev;
+      const isSame =
+        prev.selectedStationIdx === originIdx && prev.selectedDestIdx === destIdx;
+      return {
+        ...prev,
+        selectedStationIdx: isSame ? null : originIdx,
+        selectedDestIdx: isSame ? null : destIdx,
+      };
+    });
+  }, []);
+
   const handleFlipRoute = useCallback(() => {
     setHoveredDestIdx(null);
     setFilters((prev) => {
@@ -132,11 +146,15 @@ export default function App() {
             selectedStationIdx={filters.selectedStationIdx}
             selectedDestIdx={filters.selectedDestIdx}
             selectedFlows={agg.selectedFlows}
+            cityFlows={agg.cityFlows}
             hoveredDestIdx={hoveredDestIdx}
+            startHour={filters.startHour}
+            endHour={filters.endHour}
             precipMode={filters.precipMode}
             precipThreshold={filters.precipThreshold}
             onSelectStation={handleSelectStation}
             onSelectDest={handleSelectDest}
+            onSelectRoute={handleSelectRoute}
             onHoverDest={setHoveredDestIdx}
           />
 

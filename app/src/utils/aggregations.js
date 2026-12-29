@@ -263,8 +263,10 @@ export function computeDashboardAggregations(data, filters) {
   const dryTripsByMonth = new Array(12).fill(0);
   const wetTripsByMonth = new Array(12).fill(0);
 
+  const numStations = stations.length;
   const destFlows = new Map();
   const destWeather = new Map();
+  const cityPairAcc = new Map();
   let selectedUnmappedDest = 0;
   let reverseRouteTrips = 0;
 
@@ -337,6 +339,18 @@ export function computeDashboardAggregations(data, filters) {
         stationAcc[endIdx].arrivals += 1;
       }
 
+      if (startIdx !== null && endIdx !== null && startIdx !== endIdx) {
+        const pairKey = startIdx * numStations + endIdx;
+        let pair = cityPairAcc.get(pairKey);
+        if (!pair) {
+          pair = { originIdx: startIdx, destIdx: endIdx, trips: 0, durationSum: 0, distanceSum: 0 };
+          cityPairAcc.set(pairKey, pair);
+        }
+        pair.trips += 1;
+        pair.durationSum += trip.duration;
+        pair.distanceSum += trip.distance;
+      }
+
       if (selectedStationIdx !== null && startIdx === selectedStationIdx) {
         if (endIdx !== null) {
           const existing = destFlows.get(endIdx) || {
@@ -369,6 +383,7 @@ export function computeDashboardAggregations(data, filters) {
       idx,
       departures: acc.departures,
       arrivals: acc.arrivals,
+      netFlow: acc.arrivals - acc.departures,
       sharePct: totalMapStationStartTrips > 0 ? (acc.departures / totalMapStationStartTrips) * 100 : 0,
       avgDurationMin: acc.departures > 0 ? acc.durationSum / acc.departures / 60 : 0,
       avgDistanceKm: acc.departures > 0 ? acc.distanceSum / acc.departures / 1000 : 0,
@@ -416,6 +431,23 @@ export function computeDashboardAggregations(data, filters) {
       });
     selectedRoute = { ...baseRoute, reverseTrips: reverseRouteTrips };
   }
+
+  const cityFlows = Array.from(cityPairAcc.values())
+    .map((p) => {
+      const rev = cityPairAcc.get(p.destIdx * numStations + p.originIdx);
+      return {
+        key: `${p.originIdx}-${p.destIdx}`,
+        originIdx: p.originIdx,
+        destIdx: p.destIdx,
+        origin: stations[p.originIdx],
+        dest: stations[p.destIdx],
+        trips: p.trips,
+        reverseTrips: rev ? rev.trips : 0,
+        avgDurationMin: p.trips > 0 ? p.durationSum / p.trips / 60 : 0,
+        avgDistanceKm: p.trips > 0 ? p.distanceSum / p.trips / 1000 : 0,
+      };
+    })
+    .sort((a, b) => b.trips - a.trips);
 
   const hourlySeries = Array.from({ length: 24 }, (_, hour) => {
     const dryHours = dryHoursByHour[hour];
@@ -477,6 +509,7 @@ export function computeDashboardAggregations(data, filters) {
     selectedFlows,
     selectedRoute,
     selectedUnmappedDest,
+    cityFlows,
     hourlySeries,
     weekdaySeries,
     monthSeries,

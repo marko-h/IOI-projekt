@@ -15,6 +15,10 @@ body {
   background: #f8fafc;
 }
 
+path.leaflet-interactive:focus {
+  outline: none;
+}
+
 .bike-tooltip {
   background: #ffffff !important;
   color: #0f172a !important;
