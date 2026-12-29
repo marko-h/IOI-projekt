@@ -72,6 +72,12 @@ export default function App() {
     );
   }, []);
 
+  const handleBrushHours = useCallback((startHour, endHour) => {
+    setFilters((prev) =>
+      prev ? { ...prev, startHour, endHour } : prev
+    );
+  }, []);
+
   const agg = useMemo(() => {
     if (!data || !filters) return null;
     return computeDashboardAggregations(data, filters);
@@ -105,6 +111,8 @@ export default function App() {
           stats={agg.kpis}
           meta={data.meta}
           precipThreshold={filters.precipThreshold}
+          startHour={filters.startHour}
+          endHour={filters.endHour}
           selectedStation={selectedStation}
           selectedRoute={agg.selectedRoute}
         />
@@ -137,10 +145,13 @@ export default function App() {
               hourlySeries={agg.hourlySeries}
               weekdaySeries={agg.weekdaySeries}
               monthSeries={agg.monthSeries}
+              startHour={filters.startHour}
+              endHour={filters.endHour}
               selectedStation={selectedStation}
               selectedRoute={agg.selectedRoute}
               precipMode={filters.precipMode}
               precipThreshold={filters.precipThreshold}
+              onBrushHours={handleBrushHours}
             />
 
             <StationDetailCard
@@ -162,6 +173,8 @@ export default function App() {
           dailySeries={agg.dailySeries}
           startDateIdx={filters.startDateIdx}
           endDateIdx={filters.endDateIdx}
+          startHour={filters.startHour}
+          endHour={filters.endHour}
           precipMode={filters.precipMode}
           precipThreshold={filters.precipThreshold}
           selectedStation={selectedStation}

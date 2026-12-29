@@ -16,10 +16,16 @@ export function formatSignedPct(v) {
   return `${v >= 0 ? '+' : ''}${v.toFixed(0)}%`;
 }
 
+export function formatHourRange(startHour, endHour) {
+  return `${String(startHour).padStart(2, '0')}:00–${String(endHour).padStart(2, '0')}:59`;
+}
+
 export function createDefaultFilters(meta) {
   return {
     startDateIdx: 0,
     endDateIdx: meta.dates.length - 1,
+    startHour: 0,
+    endHour: 23,
     tempMin: Math.floor(meta.tempBounds[0]),
     tempMax: Math.ceil(meta.tempBounds[1]),
     dayType: 'all',
@@ -107,13 +113,15 @@ function buildFlowStats({
 }
 
 // Build hour filter flags once:
-// - timelineHourFlags: non-date filters + precipitation mode (full timeline)
-// - crossHourFlags:    date + weather + calendar, ignoring precipMode (dry vs. wet chart)
-// - mapHourFlags:      all filters including precipitation mode (map and totals)
+// - timelineHourFlags:    non-date filters + hour range + precipMode (daily timeline)
+// - hourlyCrossHourFlags: date + weather + calendar, ignoring hour range & precipMode (24h chart)
+// - crossHourFlags:       date + weather + calendar + hour range, ignoring precipMode (KPIs, weekday/month)
+// - mapHourFlags:         all filters including hour range & precipMode (map and totals)
 function classifyHours(hours, dates, filters) {
   const numHours = hours.length;
   const threshold = filters.precipThreshold;
   const timelineHourFlags = new Array(numHours).fill(false);
+  const hourlyCrossHourFlags = new Array(numHours).fill(false);
   const crossHourFlags = new Array(numHours).fill(false);
   const mapHourFlags = new Array(numHours).fill(false);
   const wetHourFlags = new Array(numHours).fill(false);
@@ -163,36 +171,42 @@ function classifyHours(hours, dates, filters) {
 
     if (!matchesWeatherAndCalendar(h, filters)) continue;
 
+    const inHourRange = h.hour >= filters.startHour && h.hour <= filters.endHour;
     const passesPrecip = matchesPrecipMode(isWet, filters.precipMode);
-    if (passesPrecip) {
+    if (passesPrecip && inHourRange) {
       timelineHourFlags[i] = true;
     }
 
     if (day.inRange) {
-      crossHourFlags[i] = true;
-      if (isWet) {
-        wetHoursByHour[h.hour] += 1;
-        wetHoursByWeekday[day.weekday] += 1;
-        wetHoursByMonth[day.month] += 1;
-        totalCrossWetHours += 1;
-      } else {
-        dryHoursByHour[h.hour] += 1;
-        dryHoursByWeekday[day.weekday] += 1;
-        dryHoursByMonth[day.month] += 1;
-        totalCrossDryHours += 1;
-      }
+      hourlyCrossHourFlags[i] = true;
+      if (isWet) wetHoursByHour[h.hour] += 1;
+      else dryHoursByHour[h.hour] += 1;
 
-      if (passesPrecip) {
-        mapHourFlags[i] = true;
-        mapHourCount += 1;
-        mapTempSum += h.temp;
-        activeMapDays.add(h.dateIdx);
+      if (inHourRange) {
+        crossHourFlags[i] = true;
+        if (isWet) {
+          wetHoursByWeekday[day.weekday] += 1;
+          wetHoursByMonth[day.month] += 1;
+          totalCrossWetHours += 1;
+        } else {
+          dryHoursByWeekday[day.weekday] += 1;
+          dryHoursByMonth[day.month] += 1;
+          totalCrossDryHours += 1;
+        }
+
+        if (passesPrecip) {
+          mapHourFlags[i] = true;
+          mapHourCount += 1;
+          mapTempSum += h.temp;
+          activeMapDays.add(h.dateIdx);
+        }
       }
     }
   }
 
   return {
     timelineHourFlags,
+    hourlyCrossHourFlags,
     crossHourFlags,
     mapHourFlags,
     wetHourFlags,
@@ -212,12 +226,13 @@ function classifyHours(hours, dates, filters) {
 
 export function computeDashboardAggregations(data, filters) {
   const { meta, stations, hours, trips } = data;
-  const { selectedStationIdx, selectedDestIdx } = filters;
+  const { selectedStationIdx, selectedDestIdx, startHour, endHour } = filters;
   const hasRouteSelection = selectedStationIdx !== null && selectedDestIdx !== null;
 
   const hourState = classifyHours(hours, meta.dates, filters);
   const {
     timelineHourFlags,
+    hourlyCrossHourFlags,
     crossHourFlags,
     mapHourFlags,
     wetHourFlags,
@@ -271,6 +286,12 @@ export function computeDashboardAggregations(data, filters) {
       dailyMeta[hours[hIdx].dateIdx].trips += 1;
     }
 
+    if (hourlyCrossHourFlags[hIdx] && matchesScope) {
+      const hr = hours[hIdx].hour;
+      if (wetHourFlags[hIdx]) wetTripsByHour[hr] += 1;
+      else dryTripsByHour[hr] += 1;
+    }
+
     if (crossHourFlags[hIdx]) {
       const h = hours[hIdx];
       const isWet = wetHourFlags[hIdx];
@@ -290,12 +311,10 @@ export function computeDashboardAggregations(data, filters) {
       if (matchesScope) {
         const day = dailyMeta[h.dateIdx];
         if (isWet) {
-          wetTripsByHour[h.hour] += 1;
           wetTripsByWeekday[day.weekday] += 1;
           wetTripsByMonth[day.month] += 1;
           totalCrossWetTrips += 1;
         } else {
-          dryTripsByHour[h.hour] += 1;
           dryTripsByWeekday[day.weekday] += 1;
           dryTripsByMonth[day.month] += 1;
           totalCrossDryTrips += 1;
@@ -409,6 +428,7 @@ export function computeDashboardAggregations(data, filters) {
 
     return {
       hour,
+      inRange: hour >= startHour && hour <= endHour,
       dryHours,
       wetHours,
       dryAvg,

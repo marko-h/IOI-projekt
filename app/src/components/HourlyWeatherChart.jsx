@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { axisBottom, axisLeft, line, max, pointer, scaleBand, scaleLinear, select } from 'd3';
+import { axisBottom, axisLeft, brushX, line, max, pointer, scaleBand, scaleLinear, select } from 'd3';
 import { useContainerSize } from '../hooks/useContainerSize';
-import { formatRate, formatSignedPct } from '../utils/aggregations';
+import { formatHourRange, formatRate, formatSignedPct } from '../utils/aggregations';
 
 const INITIAL_SIZE = { width: 460, height: 210 };
 
@@ -109,16 +109,22 @@ export default function HourlyWeatherChart({
   hourlySeries,
   weekdaySeries,
   monthSeries,
+  startHour,
+  endHour,
   selectedStation,
   selectedRoute,
   precipMode,
   precipThreshold,
+  onBrushHours,
 }) {
   const containerRef = useRef(null);
   const svgRef = useRef(null);
+  const suppressBrushRef = useRef(false);
   const size = useContainerSize(containerRef, INITIAL_SIZE);
   const [period, setPeriod] = useState('hour');
   const [hover, setHover] = useState(null);
+
+  const isHourBrushed = startHour > 0 || endHour < 23;
 
   const series =
     period === 'hour' ? hourlySeries : period === 'weekday' ? weekdaySeries : monthSeries;
@@ -192,32 +198,53 @@ export default function HourlyWeatherChart({
       return;
     }
 
-    const x = scaleLinear().domain([0, 23]).range([0, innerW]);
+    const x = scaleLinear().domain([0, 24]).range([0, innerW]);
+
+    if (isHourBrushed) {
+      if (startHour > 0) {
+        g.append('rect')
+          .attr('x', 0)
+          .attr('y', 0)
+          .attr('width', x(startHour))
+          .attr('height', innerH)
+          .attr('fill', '#f1f5f9')
+          .attr('fill-opacity', 0.72);
+      }
+      if (endHour < 23) {
+        g.append('rect')
+          .attr('x', x(endHour + 1))
+          .attr('y', 0)
+          .attr('width', Math.max(0, innerW - x(endHour + 1)))
+          .attr('height', innerH)
+          .attr('fill', '#f1f5f9')
+          .attr('fill-opacity', 0.72);
+      }
+    }
 
     const xAxis = g
       .append('g')
       .attr('transform', `translate(0,${innerH})`)
       .call(
         axisBottom(x)
-          .tickValues([0, 3, 6, 9, 12, 15, 18, 21, 23])
-          .tickFormat((h) => `${String(h).padStart(2, '0')}h`)
+          .tickValues([0.5, 3.5, 6.5, 9.5, 12.5, 15.5, 18.5, 21.5, 23.5])
+          .tickFormat((v) => `${String(Math.floor(v)).padStart(2, '0')}h`)
       );
     xAxis.selectAll('.domain, line').attr('stroke', '#94a3b8');
     xAxis.selectAll('text').attr('fill', '#475569').attr('font-size', 10);
 
     const allLine = line()
       .defined((d) => d.allAvg !== null)
-      .x((d) => x(d.hour))
+      .x((d) => x(d.hour + 0.5))
       .y((d) => y(d.allAvg));
 
     const dryLine = line()
       .defined((d) => d.dryAvg !== null)
-      .x((d) => x(d.hour))
+      .x((d) => x(d.hour + 0.5))
       .y((d) => y(d.dryAvg));
 
     const wetLine = line()
       .defined((d) => d.wetAvg !== null)
-      .x((d) => x(d.hour))
+      .x((d) => x(d.hour + 0.5))
       .y((d) => y(d.wetAvg));
 
     g.append('path')
@@ -248,20 +275,24 @@ export default function HourlyWeatherChart({
     g.selectAll('.dot-dry')
       .data(hourlySeries.filter((d) => d.dryAvg !== null))
       .join('circle')
-      .attr('cx', (d) => x(d.hour))
+      .attr('cx', (d) => x(d.hour + 0.5))
       .attr('cy', (d) => y(d.dryAvg))
-      .attr('r', 2.4)
+      .attr('r', (d) => (isHourBrushed && d.inRange ? 2.9 : 2.4))
       .attr('fill', '#d97706')
-      .attr('fill-opacity', dryOpacity);
+      .attr('fill-opacity', (d) =>
+        isHourBrushed && !d.inRange ? dryOpacity * 0.35 : dryOpacity
+      );
 
     g.selectAll('.dot-wet')
       .data(hourlySeries.filter((d) => d.wetAvg !== null))
       .join('circle')
-      .attr('cx', (d) => x(d.hour))
+      .attr('cx', (d) => x(d.hour + 0.5))
       .attr('cy', (d) => y(d.wetAvg))
-      .attr('r', 2.4)
+      .attr('r', (d) => (isHourBrushed && d.inRange ? 2.9 : 2.4))
       .attr('fill', '#2563eb')
-      .attr('fill-opacity', wetOpacity);
+      .attr('fill-opacity', (d) =>
+        isHourBrushed && !d.inRange ? wetOpacity * 0.35 : wetOpacity
+      );
 
     const hoverLine = g
       .append('line')
@@ -270,6 +301,7 @@ export default function HourlyWeatherChart({
       .attr('stroke', '#64748b')
       .attr('stroke-width', 1)
       .attr('stroke-dasharray', '2,2')
+      .style('pointer-events', 'none')
       .style('display', 'none');
 
     const hoverAllDot = g
@@ -278,6 +310,7 @@ export default function HourlyWeatherChart({
       .attr('fill', '#475569')
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 1.4)
+      .style('pointer-events', 'none')
       .style('display', 'none');
 
     const hoverDryDot = g
@@ -286,6 +319,7 @@ export default function HourlyWeatherChart({
       .attr('fill', '#d97706')
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 1.6)
+      .style('pointer-events', 'none')
       .style('display', 'none');
 
     const hoverWetDot = g
@@ -294,18 +328,44 @@ export default function HourlyWeatherChart({
       .attr('fill', '#2563eb')
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 1.6)
+      .style('pointer-events', 'none')
       .style('display', 'none');
 
-    g.append('rect')
-      .attr('width', innerW)
-      .attr('height', innerH)
-      .attr('fill', 'transparent')
-      .style('cursor', 'crosshair')
+    const brush = brushX()
+      .extent([
+        [0, 0],
+        [innerW, innerH],
+      ])
+      .on('end', (event) => {
+        if (suppressBrushRef.current) return;
+        if (!event.selection) {
+          if (startHour !== 0 || endHour !== 23) {
+            onBrushHours(0, 23);
+          }
+          return;
+        }
+        const [x0, x1] = event.selection;
+        const sHr = Math.max(0, Math.min(23, Math.floor(x.invert(x0))));
+        const eHr = Math.max(sHr, Math.min(23, Math.ceil(x.invert(x1)) - 1));
+        if (sHr !== startHour || eHr !== endHour) {
+          onBrushHours(sHr, eHr);
+        }
+      });
+
+    const brushG = g.append('g').attr('class', 'd3-brush').call(brush);
+
+    if (isHourBrushed) {
+      suppressBrushRef.current = true;
+      brushG.call(brush.move, [x(startHour), x(endHour + 1)]);
+      suppressBrushRef.current = false;
+    }
+
+    brushG
       .on('mousemove', (event) => {
         const [mx] = pointer(event);
-        const hr = Math.max(0, Math.min(23, Math.round(x.invert(mx))));
+        const hr = Math.max(0, Math.min(23, Math.floor(x.invert(mx))));
         const item = hourlySeries[hr];
-        const px = x(hr);
+        const px = x(hr + 0.5);
 
         hoverLine.attr('x1', px).attr('x2', px).style('display', null);
 
@@ -350,7 +410,18 @@ export default function HourlyWeatherChart({
         hoverWetDot.style('display', 'none');
         setHover(null);
       });
-  }, [series, hourlySeries, period, size, precipMode, hasAnyData]);
+  }, [
+    series,
+    hourlySeries,
+    period,
+    startHour,
+    endHour,
+    isHourBrushed,
+    size,
+    precipMode,
+    hasAnyData,
+    onBrushHours,
+  ]);
 
   return (
     <section
@@ -388,6 +459,13 @@ export default function HourlyWeatherChart({
               : selectedStation
                 ? `Departures from ${selectedStation.name}`
                 : 'Average departures per hour (all stations)'}
+            {period === 'hour'
+              ? isHourBrushed
+                ? ` · Hours ${formatHourRange(startHour, endHour)}`
+                : ' · Drag to filter hours'
+              : isHourBrushed
+                ? ` · Hours ${formatHourRange(startHour, endHour)}`
+                : ''}
             {!hasAnyWetHours ? ` · No hours ≥ ${precipThreshold} mm/h in filter` : ''}
           </p>
         </div>
@@ -418,6 +496,15 @@ export default function HourlyWeatherChart({
             <span className={period === 'hour' ? 'h-[2.5px] w-3 bg-blue-600' : 'h-2.5 w-2.5 bg-blue-600'} />
             Wet (&ge; {precipThreshold} mm/h)
           </span>
+          {isHourBrushed && (
+            <button
+              type="button"
+              className="cursor-pointer rounded-[3px] border border-slate-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+              onClick={() => onBrushHours(0, 23)}
+            >
+              Clear hours
+            </button>
+          )}
         </div>
       </div>
 

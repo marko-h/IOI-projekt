@@ -1,14 +1,17 @@
-import { formatRate, formatSignedPct } from '../utils/aggregations';
+import { formatHourRange, formatRate, formatSignedPct } from '../utils/aggregations';
 
 export default function SummaryStats({
   stats,
   meta,
   precipThreshold,
+  startHour,
+  endHour,
   selectedStation,
   selectedRoute,
 }) {
   const pct = stats.overallWetChangePct;
   const pctText = formatSignedPct(pct);
+  const isHourBrushed = startHour > 0 || endHour < 23;
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-300 bg-slate-50 px-4 py-2.5">
@@ -19,6 +22,7 @@ export default function SummaryStats({
           </h1>
           <span className="text-[11.5px] text-slate-500 tabular-nums">
             {meta.dateRange[0]} to {meta.dateRange[1]} &middot; {meta.stationCount} stations &middot; wet &ge; {precipThreshold} mm/h
+            {isHourBrushed ? ` · ${formatHourRange(startHour, endHour)}` : ''}
           </span>
         </div>
       </div>

@@ -10,6 +10,7 @@ import {
   timeFormat,
 } from 'd3';
 import { useContainerSize } from '../hooks/useContainerSize';
+import { formatHourRange } from '../utils/aggregations';
 
 const MONTH_FORMAT = timeFormat('%b %Y');
 const DAY_FORMAT = timeFormat('%a, %d %b %Y');
@@ -19,6 +20,8 @@ export default function DailyChart({
   dailySeries,
   startDateIdx,
   endDateIdx,
+  startHour,
+  endHour,
   precipMode,
   precipThreshold,
   selectedStation,
@@ -34,6 +37,7 @@ export default function DailyChart({
   const totalDays = dailySeries.length;
   const missingDays = dailySeries.filter((d) => !d.active).length;
   const isBrushed = startDateIdx > 0 || endDateIdx < totalDays - 1;
+  const isHourBrushed = startHour > 0 || endHour < 23;
 
   useEffect(() => {
     if (!svgRef.current) return;
@@ -184,6 +188,7 @@ export default function DailyChart({
                 : selectedStation
                   ? `${selectedStation.name} · `
                   : 'All stations · '}
+              {isHourBrushed ? `${formatHourRange(startHour, endHour)} · ` : ''}
               Drag to filter date range ({dailySeries[startDateIdx]?.dateStr} to{' '}
               {dailySeries[endDateIdx]?.dateStr})
             </p>
