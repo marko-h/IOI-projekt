@@ -21,7 +21,7 @@ function getNetFlowColors(netFlow) {
   return { fill: '#94a3b8', stroke: '#64748b' };
 }
 
-function createArrowMarker(arrowPos, angleDeg, arrowSize, color, opacity) {
+function createArrowMarker(arrowPos, angleDeg, arrowSize, color, opacity, pane = 'flowPane') {
   const arrowIcon = L.divIcon({
     className: '',
     iconSize: [arrowSize, arrowSize],
@@ -33,7 +33,7 @@ function createArrowMarker(arrowPos, angleDeg, arrowSize, color, opacity) {
     )};"><polygon points="2,1 11,6 2,11 4.5,6" fill="${color}" /></svg>`,
   });
   return L.marker(arrowPos, {
-    pane: 'flowPane',
+    pane,
     icon: arrowIcon,
     interactive: false,
   });
@@ -229,6 +229,7 @@ export default function StationMap({
   selectedFlows,
   cityFlows,
   hoveredDestIdx,
+  hoveredFlowPair,
   startHour,
   endHour,
   precipMode,
@@ -241,6 +242,7 @@ export default function StationMap({
   const hostRef = useRef(null);
   const mapRef = useRef(null);
   const flowLayerRef = useRef(null);
+  const hoverFlowLayerRef = useRef(null);
   const stationLayerRef = useRef(null);
   const flowItemsRef = useRef([]);
   const destMarkersRef = useRef([]);
@@ -323,8 +325,12 @@ export default function StationMap({
     map.createPane('selectedPane');
     map.getPane('selectedPane').style.zIndex = 480;
 
+    map.createPane('hoverFlowPane');
+    map.getPane('hoverFlowPane').style.zIndex = 490;
+
     stationLayerRef.current = L.layerGroup().addTo(map);
     flowLayerRef.current = L.layerGroup().addTo(map);
+    hoverFlowLayerRef.current = L.layerGroup().addTo(map);
 
     map.on('click', () => onSelectStation(null));
     mapRef.current = map;
@@ -419,6 +425,52 @@ export default function StationMap({
       }
     });
   }, [hoveredDestIdx, selectedDestIdx, stationStats, selectedStationIdx, visibleFlows]);
+
+  useEffect(() => {
+    const layer = hoverFlowLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    const flowPane = mapRef.current?.getPane('flowPane');
+    if (flowPane) flowPane.style.opacity = hoveredFlowPair ? '0.18' : '1';
+
+    if (!hoveredFlowPair) return;
+    const origin = stationStats[hoveredFlowPair.originIdx];
+    const dest = stationStats[hoveredFlowPair.destIdx];
+    if (!origin || !dest || origin.id === dest.id) return;
+
+    const { pts, arrowPos, angleDeg } = buildCurvedArc(origin, dest);
+    L.polyline(pts, {
+      pane: 'hoverFlowPane',
+      color: '#e11d48',
+      weight: 4.5,
+      opacity: 0.95,
+      lineCap: 'round',
+      interactive: false,
+    }).addTo(layer);
+
+    createArrowMarker(arrowPos, angleDeg, 14, '#e11d48', 0.98, 'hoverFlowPane').addTo(layer);
+
+    L.circleMarker([origin.lat, origin.lon], {
+      pane: 'hoverFlowPane',
+      radius: 8.5,
+      fillColor: '#e11d48',
+      color: '#ffffff',
+      weight: 2,
+      fillOpacity: 0.95,
+      interactive: false,
+    }).addTo(layer);
+
+    L.circleMarker([dest.lat, dest.lon], {
+      pane: 'hoverFlowPane',
+      radius: 8.5,
+      fillColor: '#4f46e5',
+      color: '#ffffff',
+      weight: 2,
+      fillOpacity: 0.95,
+      interactive: false,
+    }).addTo(layer);
+  }, [hoveredFlowPair, stationStats]);
 
   const handleResetView = () => {
     mapRef.current?.setView(LJUBLJANA_CENTER, LJUBLJANA_ZOOM, { animate: true });

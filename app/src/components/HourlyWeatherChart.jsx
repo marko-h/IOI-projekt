@@ -7,7 +7,7 @@ const INITIAL_SIZE = { width: 460, height: 210 };
 
 const PERIOD_MODES = [
   ['hour', 'Hour', 'Hourly Pattern: Dry vs. Wet'],
-  ['weekday', 'Weekday', 'Days of Week Pattern: Dry vs. Wet'],
+  ['weekday', 'Weekday', 'Weekday Pattern: Dry vs. Wet'],
   ['month', 'Month', 'Monthly Pattern: Dry vs. Wet'],
 ];
 

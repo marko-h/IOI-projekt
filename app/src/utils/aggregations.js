@@ -525,3 +525,122 @@ export function computeDashboardAggregations(data, filters) {
     },
   };
 }
+
+// Compute 24-hour OD route profiles for the Temporal Flows view (only called when tab is open)
+export function computeTemporalFlows(data, filters) {
+  const { stations, hours, trips } = data;
+  const {
+    startDateIdx,
+    endDateIdx,
+    startHour,
+    endHour,
+    precipMode,
+    precipThreshold,
+    selectedStationIdx,
+    selectedDestIdx,
+  } = filters;
+  const filterByStation = selectedStationIdx !== null && selectedDestIdx === null;
+
+  const numHours = hours.length;
+  const inScopeCross = new Uint8Array(numHours);
+  const inScopeFlow = new Uint8Array(numHours);
+  const isWetHour = new Uint8Array(numHours);
+  let totalDryHours = 0;
+  let totalWetHours = 0;
+
+  for (let i = 0; i < numHours; i++) {
+    const h = hours[i];
+    if (h.dateIdx < startDateIdx || h.dateIdx > endDateIdx) continue;
+    if (!matchesWeatherAndCalendar(h, filters)) continue;
+
+    const isWet = h.precip >= precipThreshold;
+    inScopeCross[i] = 1;
+    if (isWet) {
+      isWetHour[i] = 1;
+      totalWetHours += 1;
+    } else {
+      totalDryHours += 1;
+    }
+
+    if (matchesPrecipMode(isWet, precipMode)) {
+      inScopeFlow[i] = 1;
+    }
+  }
+
+  const numStations = stations.length;
+  const pairAcc = new Map();
+
+  for (const trip of trips) {
+    const hIdx = trip.hourIdx;
+    if (!inScopeCross[hIdx]) continue;
+    const s = trip.startIdx;
+    const e = trip.endIdx;
+    if (s === null || e === null || s === e) continue;
+    if (filterByStation && s !== selectedStationIdx && e !== selectedStationIdx) {
+      continue;
+    }
+
+    const key = s * numStations + e;
+    let entry = pairAcc.get(key);
+    if (!entry) {
+      entry = {
+        originIdx: s,
+        destIdx: e,
+        hourlyTrips: new Array(24).fill(0),
+        totalTrips: 0,
+        windowTrips: 0,
+        dryTrips: 0,
+        wetTrips: 0,
+      };
+      pairAcc.set(key, entry);
+    }
+
+    if (isWetHour[hIdx]) entry.wetTrips += 1;
+    else entry.dryTrips += 1;
+
+    if (inScopeFlow[hIdx]) {
+      const hr = hours[hIdx].hour;
+      entry.hourlyTrips[hr] += 1;
+      entry.totalTrips += 1;
+      if (hr >= startHour && hr <= endHour) entry.windowTrips += 1;
+    }
+  }
+
+  return Array.from(pairAcc.values())
+    .filter((entry) => entry.totalTrips > 0)
+    .map((entry) => {
+      let peakHour = 0;
+      let peakVal = -1;
+      let weightedSum = 0;
+
+      for (let hr = 0; hr < 24; hr++) {
+        const v = entry.hourlyTrips[hr];
+        if (v > peakVal) {
+          peakVal = v;
+          peakHour = hr;
+        }
+        weightedSum += hr * v;
+      }
+
+      const dryRate = totalDryHours > 0 ? entry.dryTrips / totalDryHours : null;
+      const wetRate = totalWetHours > 0 ? entry.wetTrips / totalWetHours : null;
+
+      return {
+        key: `${entry.originIdx}-${entry.destIdx}`,
+        originIdx: entry.originIdx,
+        destIdx: entry.destIdx,
+        origin: stations[entry.originIdx],
+        dest: stations[entry.destIdx],
+        hourlyTrips: entry.hourlyTrips,
+        totalTrips: entry.totalTrips,
+        windowTrips: entry.windowTrips,
+        peakHour,
+        peakVal,
+        meanHour: weightedSum / entry.totalTrips,
+        dryRate,
+        wetRate,
+        wetChangePct: calcPercentChange(dryRate, wetRate),
+      };
+    })
+    .sort((a, b) => b.totalTrips - a.totalTrips);
+}

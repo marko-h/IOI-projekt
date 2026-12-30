@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBikeData } from './hooks/useBikeData';
 import {
   computeDashboardAggregations,
+  computeTemporalFlows,
   createDefaultFilters,
   isDefaultFilters,
 } from './utils/aggregations';
@@ -10,12 +11,15 @@ import FilterBar from './components/FilterBar';
 import StationMap from './components/StationMap';
 import HourlyWeatherChart from './components/HourlyWeatherChart';
 import StationDetailCard from './components/StationDetailCard';
+import TemporalFlowsPanel from './components/TemporalFlowsPanel';
 import DailyChart from './components/DailyChart';
 
 export default function App() {
   const { data, loading, error } = useBikeData();
   const [filters, setFilters] = useState(null);
   const [hoveredDestIdx, setHoveredDestIdx] = useState(null);
+  const [hoveredFlowPair, setHoveredFlowPair] = useState(null);
+  const [rightTab, setRightTab] = useState('overview');
 
   useEffect(() => {
     if (data && !filters) {
@@ -31,11 +35,13 @@ export default function App() {
     if (data) {
       setFilters(createDefaultFilters(data.meta));
       setHoveredDestIdx(null);
+      setHoveredFlowPair(null);
     }
   }, [data]);
 
   const handleSelectStation = useCallback((stationIdx) => {
     setHoveredDestIdx(null);
+    setHoveredFlowPair(null);
     setFilters((prev) =>
       prev
         ? { ...prev, selectedStationIdx: stationIdx, selectedDestIdx: null }
@@ -54,6 +60,7 @@ export default function App() {
 
   const handleSelectRoute = useCallback((originIdx, destIdx) => {
     setHoveredDestIdx(null);
+    setHoveredFlowPair(null);
     setFilters((prev) => {
       if (!prev) return prev;
       const isSame =
@@ -96,6 +103,11 @@ export default function App() {
     if (!data || !filters) return null;
     return computeDashboardAggregations(data, filters);
   }, [data, filters]);
+
+  const temporalFlows = useMemo(() => {
+    if (rightTab !== 'flows' || !data || !filters) return [];
+    return computeTemporalFlows(data, filters);
+  }, [rightTab, data, filters]);
 
   if (error) {
     return (
@@ -148,6 +160,7 @@ export default function App() {
             selectedFlows={agg.selectedFlows}
             cityFlows={agg.cityFlows}
             hoveredDestIdx={hoveredDestIdx}
+            hoveredFlowPair={hoveredFlowPair}
             startHour={filters.startHour}
             endHour={filters.endHour}
             precipMode={filters.precipMode}
@@ -158,32 +171,87 @@ export default function App() {
             onHoverDest={setHoveredDestIdx}
           />
 
-          <div className="flex min-h-0 flex-col divide-y divide-slate-300">
-            <HourlyWeatherChart
-              hourlySeries={agg.hourlySeries}
-              weekdaySeries={agg.weekdaySeries}
-              monthSeries={agg.monthSeries}
-              startHour={filters.startHour}
-              endHour={filters.endHour}
-              selectedStation={selectedStation}
-              selectedRoute={agg.selectedRoute}
-              precipMode={filters.precipMode}
-              precipThreshold={filters.precipThreshold}
-              onBrushHours={handleBrushHours}
-            />
+          <div className="flex min-h-0 flex-col">
+            <div
+              className="flex shrink-0 items-center border-b border-slate-300 bg-slate-100 px-3 py-1"
+              role="tablist"
+              aria-label="Analysis panel view"
+            >
+              <div className="inline-flex divide-x divide-slate-300 overflow-hidden rounded-[3px] border border-slate-300 bg-white">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'overview'}
+                  className={`cursor-pointer px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    rightTab === 'overview'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                  onClick={() => {
+                    setHoveredFlowPair(null);
+                    setRightTab('overview');
+                  }}
+                >
+                  Overview &amp; Stations
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'flows'}
+                  className={`cursor-pointer px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    rightTab === 'flows'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                  onClick={() => setRightTab('flows')}
+                >
+                  Temporal Flows
+                </button>
+              </div>
+            </div>
 
-            <StationDetailCard
-              rankedStations={agg.rankedStations}
-              selectedStation={selectedStation}
-              selectedRoute={agg.selectedRoute}
-              selectedFlows={agg.selectedFlows}
-              selectedUnmappedDest={agg.selectedUnmappedDest}
-              hoveredDestIdx={hoveredDestIdx}
-              onSelectStation={handleSelectStation}
-              onSelectDest={handleSelectDest}
-              onFlipRoute={handleFlipRoute}
-              onHoverDest={setHoveredDestIdx}
-            />
+            {rightTab === 'overview' ? (
+              <div className="flex min-h-0 flex-1 flex-col divide-y divide-slate-300">
+                <HourlyWeatherChart
+                  hourlySeries={agg.hourlySeries}
+                  weekdaySeries={agg.weekdaySeries}
+                  monthSeries={agg.monthSeries}
+                  startHour={filters.startHour}
+                  endHour={filters.endHour}
+                  selectedStation={selectedStation}
+                  selectedRoute={agg.selectedRoute}
+                  precipMode={filters.precipMode}
+                  precipThreshold={filters.precipThreshold}
+                  onBrushHours={handleBrushHours}
+                />
+
+                <StationDetailCard
+                  rankedStations={agg.rankedStations}
+                  selectedStation={selectedStation}
+                  selectedRoute={agg.selectedRoute}
+                  selectedFlows={agg.selectedFlows}
+                  selectedUnmappedDest={agg.selectedUnmappedDest}
+                  hoveredDestIdx={hoveredDestIdx}
+                  onSelectStation={handleSelectStation}
+                  onSelectDest={handleSelectDest}
+                  onFlipRoute={handleFlipRoute}
+                  onHoverDest={setHoveredDestIdx}
+                />
+              </div>
+            ) : (
+              <TemporalFlowsPanel
+                flows={temporalFlows}
+                selectedStation={selectedStation}
+                selectedRoute={agg.selectedRoute}
+                startHour={filters.startHour}
+                endHour={filters.endHour}
+                hoveredFlowPair={hoveredFlowPair}
+                onHoverFlowPair={setHoveredFlowPair}
+                onSelectRoute={handleSelectRoute}
+                onClearHours={() => handleBrushHours(0, 23)}
+                onOpenOverview={() => setRightTab('overview')}
+              />
+            )}
           </div>
         </main>
 

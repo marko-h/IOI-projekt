@@ -7,10 +7,11 @@
 A web dashboard for exploring historical bike-sharing trips in Ljubljana alongside hourly weather data (temperature and precipitation).
 
 Main views:
-- **Station map:** Shows departures per station, top destinations when a station is selected, and route details when a route is clicked.
-- **Hourly chart:** Compares average departures per hour of day between dry and wet hours.
+- **Station map:** Shows departures or net flow (arrivals - departures) per station, top city-wide flows, per-station destinations, and route details.
+- **Temporal chart:** Compares overall, dry, and wet average trips/hr by hour of day (with drag-to-filter by hour), weekday, or month.
+- **Temporal OD flows:** Flowstrates-style heatmap of the top 30 routes across 24 hours, linked to the map on hover and click.
 - **Daily timeline:** Shows daily departures from August 2022 to July 2023 (marking missing days) with drag-to-filter by date.
-- **Filters:** Date range, temperature, weekday/weekend, season, and precipitation (dry/wet and mm/h threshold).
+- **Filters:** Date range, hour range, temperature, weekday/weekend, season, and precipitation (dry/wet and mm/h threshold).
 
 ## Data Sources
 
